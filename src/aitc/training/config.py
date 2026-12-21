@@ -21,6 +21,7 @@ class GateConfig:
     large_class_support: int
     min_macro_f1: float  # absolute floor, whatever the baseline is
     min_accuracy_over_baseline: float  # accuracy must beat "always guess the biggest class" by this much
+    max_macro_f1_drop_vs_live: float  # a new model may score at most this much below the live model on the same test rows
 
 
 TARGET_NAMES = ("category", "priority", "group")

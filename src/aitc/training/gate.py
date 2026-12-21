@@ -25,8 +25,13 @@ def insufficient_data_reasons(gate: GateConfig, n_fit_rows: int, n_test_rows: in
     return reasons
 
 
-def check_gate(gate: GateConfig, n_fit_rows: int, metrics: dict[str, Any]) -> GateResult:
-    """Apply every rule to a trained model's test metrics."""
+def check_gate(gate: GateConfig, n_fit_rows: int, metrics: dict[str, Any],
+               live_macro_f1: float | None = None) -> GateResult:
+    """Apply every rule to a trained model's test metrics.
+
+    `live_macro_f1` is the macro F1 that the model live today scores on the SAME test rows (None when no model
+    is live). A retrained model may not be worse than it by more than `max_macro_f1_drop_vs_live`.
+    """
     reasons = insufficient_data_reasons(gate, n_fit_rows, metrics["n_test"])
     checks = {"enough_rows": not reasons}
     gain = metrics["macro_f1"] - metrics["baseline_macro_f1"]
@@ -51,4 +56,9 @@ def check_gate(gate: GateConfig, n_fit_rows: int, metrics: dict[str, Any]) -> Ga
     checks["no_ignored_class"] = not weak
     if weak:
         reasons.append(f"classes with recall below {gate.min_recall_for_large_classes:.2f}: {weak}")
+    if live_macro_f1 is not None:
+        checks["not_worse_than_live"] = metrics["macro_f1"] >= live_macro_f1 - gate.max_macro_f1_drop_vs_live
+        if not checks["not_worse_than_live"]:
+            reasons.append(f"macro F1 {metrics['macro_f1']:.2f} is worse than the live model's {live_macro_f1:.2f} "
+                           f"on the same test rows (allowed drop {gate.max_macro_f1_drop_vs_live:.2f})")
     return GateResult(all(checks.values()), reasons, checks)

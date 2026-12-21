@@ -578,3 +578,10 @@ Found by scoring the live models on rebuilt test sets and by trying oddly worded
 - **`--withdraw-failed`** (`train_from_excel.py`): removes `current.json` for a target whose new run failed, so an older model that no longer passes stops answering. Versions stay on disk. Default behaviour is unchanged.
 - **Evaluation tools:** `scripts/evaluate_test_set.py` re-scores the live models on rebuilt test sets and reports stale models; `scripts/make_test_set_report.py` builds `data/test_set_report.html`.
 - **Still open:** wrong category on some oddly worded or vague tickets, and retraining can worsen individual tickets. Needs real tickets or embeddings.
+
+### 19.4 Learning from corrections (2026-12-22, decided with the project owner)
+- **Feedback loop, run by hand** (`scripts/retrain_from_corrections.py`, no scheduler): reads the tickets users corrected in the app, adds them to the tenant's base data and retrains. A tenant with no corrections newer than its last run is skipped (`--force` overrides, `--dry-run` only reports).
+- **Rules:** every corrected ticket counts. A correction teaches only the target that was changed (the other two labels were left as suggested, not confirmed). A correction replaces an older label for the same text instead of being dropped as a conflict. The newest correction for a text wins. Text is masked first (emails, links, phones, long numbers; names are not masked, a known gap).
+- **New gate rule, `not_worse_than_live`:** a retrained model's macro F1 must be at least the live model's minus `max_macro_f1_drop_vs_live` (0.01), both scored on the new test rows. The live model may have seen some of those rows, which only flatters it, so the check keeps the model already serving when in doubt. The rule applies to every training run, not only this script. `gate.json` records `live_macro_f1`.
+- **Last-run marker:** `retrain_state.json` in the tenant's ticket folder holds the highest ticket id used. It is written after a run finishes, whether or not the new models went live.
+- **Limit:** corrections typed into the POC page are invented tickets, so the tenant's "invented data" flag is kept on the added rows.

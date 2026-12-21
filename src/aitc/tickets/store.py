@@ -80,6 +80,19 @@ class TicketStore:
             row = conn.execute("SELECT * FROM tickets WHERE id = ?", (cursor.lastrowid,)).fetchone()
         return _row(row, tenant_id)
 
+    def corrected(self, tenant_id: str) -> list[dict[str, Any]]:
+        """Every ticket of one tenant where the user changed at least one suggestion, oldest first.
+
+        Read-only: a tenant with no ticket file gives an empty list and no file is created.
+        """
+        path = tenant_dir(self._base, tenant_id) / "tickets.sqlite3"
+        if not path.is_file():
+            return []
+        with closing(self._connect(tenant_id)) as conn:
+            rows = conn.execute("SELECT * FROM tickets WHERE corrected_category = 1 OR corrected_priority = 1 "
+                                "OR corrected_group = 1 ORDER BY id ASC")
+            return [_row(r, tenant_id) for r in rows]
+
     def list(self, tenant_id: str, limit: int) -> list[dict[str, Any]]:
         """Most recent tickets of one tenant, newest first."""
         with closing(self._connect(tenant_id)) as conn:

@@ -18,7 +18,7 @@ import sklearn
 from sklearn.pipeline import Pipeline
 
 from aitc.data.split import TARGETS, CleanReport, clean_target, split_three
-from aitc.registry.store import new_version, save_run
+from aitc.registry.store import load_current, new_version, save_run
 from aitc.training.config import TrainingConfig
 from aitc.training.evaluate import evaluate
 from aitc.training.gate import check_gate, insufficient_data_reasons
@@ -63,12 +63,26 @@ def _metadata(result: TargetResult, cfg: TrainingConfig, data_hash: str, is_synt
 
 
 def _finish(result: TargetResult, models_dir: Path, cfg: TrainingConfig, data_hash: str, is_synthetic: bool,
-            passed: bool, checks: dict[str, bool], model: Pipeline | None) -> TargetResult:
+            passed: bool, checks: dict[str, bool], model: Pipeline | None,
+            live_macro_f1: float | None = None) -> TargetResult:
     gate = {"passed": passed, "reasons": result.reasons, "checks": checks,
-            "rules": asdict(cfg.gate)}
+            "rules": asdict(cfg.gate), "live_macro_f1": live_macro_f1}
     save_run(models_dir, result.tenant_id, result.target, result.version or "", _metadata(result, cfg, data_hash, is_synthetic),
              result.metrics, gate, model if passed else None)
     return result
+
+
+def _live_macro_f1(models_dir: Path, tenant_id: str, target: str, test: pd.DataFrame, y_fit: pd.Series,
+                   cfg: TrainingConfig) -> float | None:
+    """Macro F1 of the model that is live today, scored on the NEW test rows. None when nothing is live.
+
+    The live model may have trained on rows that are now in the test set, which can only flatter it, so this
+    comparison errs on the side of keeping the model that is already serving.
+    """
+    live = load_current(models_dir, tenant_id, target)
+    if live is None:
+        return None
+    return float(evaluate(live[0], test, target, y_fit, cfg.confidence_thresholds)["macro_f1"])
 
 
 def train_target(tenant_id: str, df: pd.DataFrame, target: str, cfg: TrainingConfig, models_dir: Path) -> TargetResult:
@@ -96,10 +110,12 @@ def train_target(tenant_id: str, df: pd.DataFrame, target: str, cfg: TrainingCon
     fit = pd.concat([train, val])
     model = build_final_model(cfg, result.best_c, target).fit(fit["text"], fit[target])
     result.metrics = evaluate(model, test, target, fit[target], cfg.confidence_thresholds)
-    verdict = check_gate(cfg.gate, len(fit), result.metrics)
+    live_macro_f1 = _live_macro_f1(models_dir, tenant_id, target, test, fit[target], cfg)
+    verdict = check_gate(cfg.gate, len(fit), result.metrics, live_macro_f1)
     result.status = "passed" if verdict.passed else "failed"
     result.reasons = verdict.reasons
-    return _finish(result, models_dir, cfg, data_hash, is_synthetic, verdict.passed, verdict.checks, model)
+    return _finish(result, models_dir, cfg, data_hash, is_synthetic, verdict.passed, verdict.checks, model,
+                   live_macro_f1)
 
 
 def train_tenant(tenant_id: str, df: pd.DataFrame, cfg: TrainingConfig, models_dir: Path) -> list[TargetResult]:

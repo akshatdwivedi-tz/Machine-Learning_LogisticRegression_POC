@@ -77,6 +77,7 @@ Person reviews and corrects  -->  ticket saved (SQLite, one file per tenant)
 │   ├── eval_robustness.py        robustness check (typos, counterfactuals)
 │   ├── evaluate_test_set.py      re-score the LIVE models on their test sets
 │   ├── make_test_set_report.py   graph page of those scores (data/test_set_report.html)
+│   ├── retrain_from_corrections.py  retrain tenants whose users corrected suggestions (run by hand)
 │   └── extract_to_excel.py       extract and mask tickets from a source database
 ├── src/aitc/
 │   ├── api/          FastAPI app and request schemas
@@ -89,7 +90,7 @@ Person reviews and corrects  -->  ticket saved (SQLite, one file per tenant)
 │   ├── web/          the ticket page (index.html, app.js, styles.css)
 │   ├── envutil.py    .env loading, fail-fast required variables
 │   └── tenants.py    tenant id validation and safe paths
-├── tests/unit/       77 tests
+├── tests/unit/       90 tests
 ├── .env.example      every environment variable, documented
 └── requirements.txt  pinned dependencies
 ```
@@ -297,7 +298,7 @@ $env:PYTHONPATH = "src"
 .venv\Scripts\python.exe -m pytest
 ```
 
-77 tests cover masking, the synthetic generator, tenant-id and path safety, splitting and leakage, the gate (including the beat-the-baseline-accuracy and macro F1 floor rules), calibration, withdrawing a model, the registry, inference isolation and tampered-file refusal, and the API (routes, error shape, tenant isolation, no ticket text in logs). They prove the plumbing and safety rules. They do **not** prove model accuracy on real data.
+90 tests cover masking, the synthetic generator, tenant-id and path safety, splitting and leakage, the gate (including the beat-the-baseline-accuracy, macro F1 floor and not-worse-than-live rules), learning from corrections, calibration, withdrawing a model, the registry, inference isolation and tampered-file refusal, and the API (routes, error shape, tenant isolation, no ticket text in logs). They prove the plumbing and safety rules. They do **not** prove model accuracy on real data.
 
 ## Results so far
 

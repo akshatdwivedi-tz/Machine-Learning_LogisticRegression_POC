@@ -5,6 +5,7 @@ not how good a model is on real tickets.
 """
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -145,6 +146,34 @@ def test_gate_rejects_a_model_worse_than_always_guessing_the_biggest_class() -> 
 def test_gate_rejects_macro_f1_under_the_absolute_floor() -> None:
     result = check_gate(CFG.gate, 1000, _metrics(macro_f1=0.45, baseline_macro_f1=0.05))
     assert not result.passed and not result.checks["min_macro_f1"]
+
+
+def test_gate_skips_the_live_comparison_when_nothing_is_live() -> None:
+    result = check_gate(CFG.gate, 1000, _metrics(), None)
+    assert result.passed and "not_worse_than_live" not in result.checks
+
+
+def test_gate_accepts_a_model_equal_or_slightly_below_the_live_one() -> None:
+    assert check_gate(CFG.gate, 1000, _metrics(macro_f1=0.85), 0.85).passed
+    assert check_gate(CFG.gate, 1000, _metrics(macro_f1=0.845), 0.85).passed  # inside the allowed drop of 0.01
+
+
+def test_gate_rejects_a_model_clearly_worse_than_the_live_one() -> None:
+    result = check_gate(CFG.gate, 1000, _metrics(macro_f1=0.80), 0.88)
+    assert not result.passed and not result.checks["not_worse_than_live"]
+    assert any("live model" in r for r in result.reasons)
+
+
+def test_a_worse_retrain_is_not_promoted_and_the_live_model_keeps_serving(trained: dict, tmp_path: Path) -> None:
+    copy = tmp_path / "models"
+    shutil.copytree(trained["dir"], copy)
+    live_before = load_current(copy, "t-clean", "category")[1]["version"]  # type: ignore[index]
+    frame = _frame(TenantSpec("t-clean", TAXONOMY_A, 1500, seed=11))
+    strict = replace(CFG, gate=replace(CFG.gate, max_macro_f1_drop_vs_live=-1.0))
+    # A drop of -1.0 means "must be better than live by 1.0", which is impossible: stands in for a worse model.
+    result = next(r for r in train_tenant("t-clean", frame, strict, copy) if r.target == "category")
+    assert result.status == "failed" and any("live model" in reason for reason in result.reasons)
+    assert load_current(copy, "t-clean", "category")[1]["version"] == live_before  # type: ignore[index]
 
 
 def test_unknown_calibrate_target_is_rejected(tmp_path: Path) -> None:

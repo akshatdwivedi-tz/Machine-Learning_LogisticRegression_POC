@@ -24,6 +24,7 @@ Rule for every milestone: it ends with passing tests and a short demo. I stop af
 | Training report | Done: `scripts/make_training_report.py` builds `data/training_report.html` with charts (overview, confusion matrix, per-class, confidence, tuning, noise sweep). |
 | Test-set evaluation and graph page | Done: `scripts/evaluate_test_set.py` (re-scores live models on rebuilt test sets) and `scripts/make_test_set_report.py` (`data/test_set_report.html`). |
 | Model and gate improvements | Done: wider synthetic data, two new gate rules, calibrated priority, wider C grid, `--withdraw-failed`. See spec 19.3. 77 tests pass. |
+| Learning from corrections | Done (2026-12-22): `scripts/retrain_from_corrections.py`, `tickets/corrections.py`, new gate rule `not_worse_than_live`. Run by hand, no scheduler. 90 tests pass. See spec 19.4. |
 | M8 Embeddings challenger, M9 hardening | Not started |
 
 Deviations from the plan so far: training runs from a script, not an API endpoint. Upload and training-run endpoints are not built.

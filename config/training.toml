@@ -22,3 +22,4 @@ min_recall_for_large_classes = 0.20     # any class with more test rows than the
 large_class_support = 10
 min_macro_f1 = 0.50                     # absolute floor: a model below this is not useful whatever the baseline
 min_accuracy_over_baseline = 0.02       # accuracy must beat "always guess the biggest class" by this much
+max_macro_f1_drop_vs_live = 0.01        # a retrained model may be at most this much worse than the live one (same test rows)

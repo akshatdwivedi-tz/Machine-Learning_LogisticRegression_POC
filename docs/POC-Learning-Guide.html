@@ -174,7 +174,7 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td><b>FastAPI</b></td><td>Web framework: URL routes become Python functions</td><td>The API</td></tr>
 <tr><td><b>uvicorn</b></td><td>The server process that runs the FastAPI app</td><td>Start command</td></tr>
 <tr><td><b>httpx</b></td><td>HTTP client; FastAPI's <code>TestClient</code> uses it</td><td>API tests</td></tr>
-<tr><td><b>pytest</b></td><td>Finds and runs test functions</td><td>77 tests</td></tr>
+<tr><td><b>pytest</b></td><td>Finds and runs test functions</td><td>90 tests</td></tr>
 <tr><td><b>sqlite3</b></td><td>Built into Python: a database in one file</td><td>Saved tickets, one file per tenant</td></tr>
 <tr><td><b>tomllib / TOML</b></td><td>Built in. A simple settings file format</td><td><code>config/training.toml</code>, <code>inference.toml</code></td></tr>
 </table></div>
@@ -379,15 +379,27 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td><code>min_weighted_f1</code></td><td>0.60</td><td>Generally poor model</td></tr>
 <tr><td><code>min_recall_for_large_classes</code> (classes with over 10 test rows)</td><td>0.20</td><td>A model that ignores a big class</td></tr>
 <tr><td><code>min_accuracy_over_baseline</code> <span class="tag">new</span></td><td>0.02</td><td>A model no better than always guessing the biggest class</td></tr>
-<tr><td><code>min_macro_f1</code> <span class="tag">new</span></td><td>0.50</td><td>A model that is poor on average, whatever the baseline</td></tr></table></div>
+<tr><td><code>min_macro_f1</code> <span class="tag">new</span></td><td>0.50</td><td>A model that is poor on average, whatever the baseline</td></tr>
+<tr><td><code>max_macro_f1_drop_vs_live</code> <span class="tag">new</span></td><td>0.01</td><td>A retrained model that is worse than the one already live</td></tr></table></div>
 <pre><code>gain = metrics["macro_f1"] - metrics["baseline_macro_f1"]
 checks["beats_baseline"] = gain &gt;= gate.min_macro_f1_over_baseline
 ...
 checks["weighted_f1"] = metrics["weighted_f1"] &gt;= gate.min_weighted_f1
 acc_gain = metrics["accuracy"] - metrics["baseline_accuracy"]
 checks["beats_baseline_accuracy"] = acc_gain &gt;= gate.min_accuracy_over_baseline
-checks["min_macro_f1"] = metrics["macro_f1"] &gt;= gate.min_macro_f1</code></pre>
+checks["min_macro_f1"] = metrics["macro_f1"] &gt;= gate.min_macro_f1
+if live_macro_f1 is not None:   # a model is already live for this tenant and target
+    checks["not_worse_than_live"] = metrics["macro_f1"] &gt;= live_macro_f1 - gate.max_macro_f1_drop_vs_live</code></pre>
 <span class="file">src/aitc/training/gate.py (excerpt)</span>
+<div class="box"><b class="t">The "not worse than live" rule</b><p>The older rules only compare a new model with fixed numbers. They never asked "is this better than what is serving right now?". So a retrain could swap a good model for a slightly worse one that still cleared the bars. The new rule scores the <b>live</b> model on the <b>new</b> test rows and refuses a model that is more than 0.01 worse. The live model may have trained on some of those rows, which only flatters it, so when in doubt the model already serving is kept.</p></div>
+<h3>The feedback loop: learning from corrections</h3>
+<p>When a user changes a suggestion in the app, the ticket is saved with the corrected value and a flag. <code>scripts/retrain_from_corrections.py</code> turns those into training data. You run it by hand; there is no scheduler.</p>
+<ol><li>Read the tickets users corrected (per tenant).</li>
+<li>Skip the tenant if nothing is newer than its last run (<code>--force</code> overrides, <code>--dry-run</code> only reports).</li>
+<li>Mask the text (emails, links, phones, long numbers). Names are not masked: a known gap.</li>
+<li>Add the corrections to the base data. A correction teaches <b>only the value that was changed</b>, because the other two labels were just left as suggested.</li>
+<li>Train all three models. A new model goes live only if it passes the gate, including the rule above.</li></ol>
+<div class="box"><b class="t">Why corrections replace, not just add</b><p>If a corrected text already exists in the base data with another label, the cleaning step would see a conflict and drop both copies, deleting the human's correction. So the correction overwrites the old label instead. If the same text is corrected twice, the newest wins. The common name for this idea is a <b>feedback loop</b> (or human-in-the-loop learning).</p></div>
 <div class="box good"><b class="t">A gate bug, found by testing and fixed</b><p>The gate once passed <code>synth-imbalanced</code> group even though its accuracy (0.58) was below always answering the biggest class (0.77). It passed because macro F1 and weighted F1 both cleared their rules. The two new rules above close that gap: on retraining, that model failed and its older model was withdrawn. All thresholds are still my placeholders, not approved numbers.</p></div>
 <div class="box"><b class="t">Why a gate at all</b><p>Without one, a model trained on bad or tiny data would silently start labelling real tickets. A gate turns "is this good enough?" into a written rule that fails loudly with reasons.</p></div>
 
@@ -510,7 +522,7 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <p><b>If you see a different message</b> on the page, tell me the exact words, the tenant and what you clicked.</p>
 
 <h2 id="s14" data-part="System">14. Tests</h2>
-<div class="box good"><b class="t">In one line</b><p>77 automated tests prove the plumbing works and that the safety rules hold. They do not prove the model is accurate on real data.</p></div>
+<div class="box good"><b class="t">In one line</b><p>90 automated tests prove the plumbing works and that the safety rules hold. They do not prove the model is accurate on real data.</p></div>
 <table><tr><th>File</th><th>Guards</th></tr>
 <tr><td><code>test_masking.py</code></td><td>Emails, phones, URLs, names are masked (invented examples)</td></tr>
 <tr><td><code>test_synthetic.py</code></td><td>Generator is deterministic and its labels follow its rules</td></tr>
@@ -588,7 +600,8 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <tr><td>Escalations group is weak (F1 0.36 to 0.47)</td><td><b>Open</b>, partly noisy by design.</td></tr></table></div>
 
 <h3>What is verified</h3>
-<ul><li>77 unit tests pass (7 new ones cover the gate rules, calibration, and withdrawing a model).</li>
+<ul><li>90 unit tests pass (they cover the gate rules including not-worse-than-live, calibration, withdrawing a model, and merging corrections into training data).</li>
+<li>The corrections script ran in <code>--dry-run</code> mode against the real saved tickets (one correction found). A full retrain from corrections has not been run yet.</li>
 <li>Live models re-scored on rebuilt test sets match the training numbers.</li>
 <li>The graph page opened in a browser with no console errors.</li>
 <li>The ticket page worked end to end in a browser (desktop layout).</li>
@@ -602,16 +615,16 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <li>The neural-network epoch experiment (<code>MLPClassifier</code>) has not been run.</li>
 <li>Embeddings on Python 3.14 are unverified. Masking still has known gaps.</li></ul>
 <h3>Suggested next steps (your decision)</h3>
-<ol><li>Train and test on <b>real tenant data</b>, or approve a public dataset (I need the name, source and size approved first).</li>
-<li>A script that turns saved corrections into training data, retrains and runs the gate.</li>
-<li>Try embeddings as a challenger.</li>
+<ol><li>Train and test on <b>real tenant data</b>. Parked until it is approved and the tenants' data is provided.</li>
+<li><s>A script that turns saved corrections into training data</s> Done (manual run). Next: use it for a few rounds and watch the "not worse than live" rule.</li>
+<li>Try embeddings as a challenger (a model that reads meaning, not just words; needs a large download you must approve).</li>
 <li>Run the epoch experiment, if you want to see epochs and a loss curve for real.</li></ol>
 
 <h2 id="s17" data-part="Reference">17. How to run everything</h2>
 <p>From <code>D:\AI POC\ClassificationOfTicketsPOC</code> in PowerShell:</p>
 <pre><code>$env:PYTHONPATH = "src"
 
-# Run the tests (77)
+# Run the tests (90)
 .venv\Scripts\python.exe -m pytest
 
 # Train all tenants; --withdraw-failed stops serving a model that no longer passes
@@ -619,6 +632,9 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 
 # Score the LIVE models on their test sets (add --detail <tenant> for matrices and per-class scores)
 .venv\Scripts\python.exe scripts\evaluate_test_set.py --input data\synthetic\synthetic_tenants.xlsx --detail synth-clean-large
+
+# Retrain tenants whose users corrected suggestions (add --dry-run to only look)
+.venv\Scripts\python.exe scripts\retrain_from_corrections.py --input data\synthetic\synthetic_tenants.xlsx
 
 # Build the graph page: data\test_set_report.html
 .venv\Scripts\python.exe scripts\make_test_set_report.py --input data\synthetic\synthetic_tenants.xlsx data\synthetic\synthetic_noise_sweep.xlsx
@@ -775,6 +791,7 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 ["Early stopping","Stop training when the validation score stops improving."],
 ["Embedding","A learned vector of numbers that represents the meaning of text. A possible later challenger."],
 ["Epoch","One full pass over all training data."],
+["Feedback loop","Using what people do with a model's answers (here, their corrections) to train the next version. Also called human-in-the-loop learning."],
 ["Evaluation","Measuring a model on data it did not train on."],
 ["F1","Balance of precision and recall: 2PR / (P + R)."],
 ["Feature","An input the model learns from; here, the ticket text turned into numbers."],
