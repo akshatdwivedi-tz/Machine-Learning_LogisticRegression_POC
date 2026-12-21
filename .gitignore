@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Secrets and local config
+.env
+
+# Tenant data and trained models: customer data, never commit.
+# Anchored with a leading slash so they match ONLY the top-level folders, not source
+# packages such as src/aitc/data/ and src/aitc/tickets/.
+/data/
+/models/
+/tickets/
+*.sqlite3
+*.db
+/config/local/
+/docs/local/
+*.xlsx
+*.joblib
+.env.*
+!.env.example

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket classifier</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <h1>Create a ticket</h1>
+  <p class="sub">Write the ticket, let the model suggest a category, priority and group, correct anything that looks wrong, then create it.</p>
+
+  <div class="banner" id="banner" hidden><b>Synthetic data.</b> This tenant's models were trained on invented tickets. Use it to try the flow, not to judge accuracy.</div>
+
+  <section class="card">
+    <label for="tenant">Tenant</label>
+    <select id="tenant"></select>
+
+    <label for="title">Title</label>
+    <input id="title" type="text" maxlength="500" autocomplete="off">
+
+    <label for="description">Description</label>
+    <textarea id="description" rows="5" maxlength="20000"></textarea>
+
+    <div class="actions"><button id="classify" type="button">Classify</button></div>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2>Suggestions</h2>
+    <p class="sub">Change any value that is wrong. Your final choice is what gets saved.</p>
+    <div id="targets"></div>
+    <div class="actions"><button id="submit" type="button">Create ticket</button></div>
+  </section>
+
+  <div id="message" role="status"></div>
+
+  <section class="card">
+    <h2>Recent tickets</h2>
+    <div class="scroll"><table id="tickets"></table></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

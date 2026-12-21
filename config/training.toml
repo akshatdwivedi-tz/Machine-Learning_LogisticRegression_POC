@@ -1,0 +1,21 @@
+# Training settings. Every key is required: loading fails and names the missing key.
+# These values are PLACEHOLDERS from docs/spec.md section 9.3, pending your approval.
+
+seed = 42                       # makes splits and training reproducible
+train_share = 0.70              # train part
+validation_share = 0.15         # validation part; the rest (0.15) is the test set
+min_examples_per_class = 20     # classes with fewer examples are dropped for that target
+conflict_policy = "drop"        # same text with different labels: "drop" removes all copies, "keep_first" keeps the first
+class_weight = "balanced"       # "balanced" or "none"
+c_grid = [0.1, 1.0, 10.0]       # logistic regression strength candidates (smaller C = stronger regularisation)
+ngram_max = 2                   # words and word pairs
+min_df = 2                      # ignore words seen in fewer than 2 tickets
+confidence_thresholds = [0.5, 0.7, 0.9]   # for the coverage / accuracy report
+
+[gate]
+min_train_rows = 200                    # rows used for the final fit (train + validation)
+min_test_rows = 40
+min_macro_f1_over_baseline = 0.10       # macro F1 must beat "always guess the biggest class" by this much
+min_weighted_f1 = 0.60
+min_recall_for_large_classes = 0.20     # any class with more test rows than the next value needs this recall
+large_class_support = 10

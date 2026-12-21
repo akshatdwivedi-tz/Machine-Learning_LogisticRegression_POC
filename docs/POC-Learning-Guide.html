@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POC Learning Guide</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --fg:#1b2330; --muted:#5b6678; --line:#dfe3ea;
+  --accent:#2563eb; --accent-soft:#e6eefc; --good:#15803d; --good-soft:#e3f4e8;
+  --warn:#b45309; --warn-soft:#fdf0dc; --bad:#b91c1c; --bad-soft:#fbe5e5;
+  --code-bg:#0f172a; --code-fg:#e2e8f0; --code-inline:#eef1f6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e131b; --panel:#151c27; --fg:#e6ebf2; --muted:#98a3b5; --line:#263041;
+    --accent:#6aa0ff; --accent-soft:#18284a; --good:#4ade80; --good-soft:#12301f;
+    --warn:#fbbf24; --warn-soft:#38290e; --bad:#f87171; --bad-soft:#3b1717;
+    --code-bg:#0a0e15; --code-fg:#dbe4f0; --code-inline:#1d2634; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e131b; --panel:#151c27; --fg:#e6ebf2; --muted:#98a3b5; --line:#263041;
+  --accent:#6aa0ff; --accent-soft:#18284a; --good:#4ade80; --good-soft:#12301f;
+  --warn:#fbbf24; --warn-soft:#38290e; --bad:#f87171; --bad-soft:#3b1717;
+  --code-bg:#0a0e15; --code-fg:#dbe4f0; --code-inline:#1d2634; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:0;max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:20px 14px 40px 18px;border-right:1px solid var(--line);font-size:14px}
+nav.toc h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+nav.toc a{display:block;padding:5px 8px;border-radius:6px;color:var(--fg);text-decoration:none}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc a.part{margin-top:10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);pointer-events:none}
+main{padding:28px max(20px,env(safe-area-inset-right,0px)) 80px max(24px,env(safe-area-inset-left,0px));min-width:0;max-width:880px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:1.5rem;margin:56px 0 8px;padding-top:12px;border-top:1px solid var(--line);text-wrap:balance}
+h3{font-size:1.15rem;margin:30px 0 6px}
+p{margin:10px 0}
+.lead{color:var(--muted);font-size:1.05rem}
+code{background:var(--code-inline);padding:1px 6px;border-radius:5px;font:0.88em ui-monospace,Consolas,monospace}
+pre{background:var(--code-bg);color:var(--code-fg);padding:14px 16px;border-radius:10px;overflow-x:auto;font:13px/1.55 ui-monospace,Consolas,monospace;margin:12px 0}
+pre code{background:none;padding:0;color:inherit}
+.file{display:inline-block;font:12px ui-monospace,Consolas,monospace;color:var(--muted);margin-top:8px}
+.box{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.box.good{border-color:var(--good);background:var(--good-soft)}
+.box.warn{border-color:var(--warn);background:var(--warn-soft)}
+.box.bad{border-color:var(--bad);background:var(--bad-soft)}
+.box b.t{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;margin-bottom:2px}
+.box p{margin:4px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+.scroll{overflow-x:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.card h4{margin:0 0 8px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:12px 0}
+details summary{cursor:pointer;font-weight:600}
+button,input,select{font:inherit;color:var(--fg)}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.ghost{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+button.ghost.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+input[type=number],input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.3rem}
+.stat span{font-size:12px;color:var(--muted)}
+svg{max-width:100%;height:auto}
+.dim{color:var(--muted)}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:middle}
+.themebtn{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:12px;z-index:5}
+.mobile-toc{display:none}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  nav.toc{display:none}
+  .mobile-toc{display:block;margin:12px max(16px,env(safe-area-inset-left,0px))}
+  main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+}
+</style>
+</head>
+<body>
+<button class="ghost themebtn" id="themebtn" type="button">Theme</button>
+<details class="mobile-toc"><summary>Contents</summary><div id="mtoc"></div></details>
+<div class="layout">
+<nav class="toc" id="toc"><h2>Contents</h2></nav>
+<main>
+
+<h1>How the Ticket Classification POC works</h1>
+<p class="lead">From "what is a virtual environment" to "how a model decides". Every tool, term and step we used, explained from the bottom up. Read one section at a time; each one starts with a one-line summary.</p>
+
+<div class="box"><b class="t">How to read this</b>
+<p>Each section opens with <b>In one line</b>. If that is enough, skip to the next section. Boxes marked <b>Why</b> explain a design decision, because the reasoning is what you will be asked about in a review.</p>
+<p>Real code in this guide is copied from the project. Where I wrote a simplified example, it is labelled <i>simplified</i>.</p></div>
+
+<h2 id="s1" data-part="Big picture">1. What we built</h2>
+<div class="box good"><b class="t">In one line</b><p>A web page where you write a ticket, three small models suggest its category, priority and group, you correct anything wrong, and the ticket is saved.</p></div>
+<p>The system has to work for many companies (tenants), and each tenant has its own labels. So every tenant gets its <b>own</b> models, trained only on its <b>own</b> tickets. Tenant A's data never touches tenant B's model.</p>
+
+<figure class="card">
+<svg viewBox="0 0 860 250" role="img" aria-label="Flow from ticket text to three models, to suggestions, to a human review, to storage">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5" font-size="13" font-family="system-ui">
+<rect x="10" y="95" width="120" height="56" rx="8"/><text x="70" y="119" text-anchor="middle" fill="currentColor" stroke="none">Ticket</text><text x="70" y="137" text-anchor="middle" fill="currentColor" stroke="none">title + text</text>
+<rect x="175" y="95" width="120" height="56" rx="8"/><text x="235" y="119" text-anchor="middle" fill="currentColor" stroke="none">TF-IDF</text><text x="235" y="137" text-anchor="middle" fill="currentColor" stroke="none">text → numbers</text>
+<rect x="340" y="20" width="140" height="48" rx="8"/><text x="410" y="48" text-anchor="middle" fill="currentColor" stroke="none">Category model</text>
+<rect x="340" y="100" width="140" height="48" rx="8"/><text x="410" y="128" text-anchor="middle" fill="currentColor" stroke="none">Priority model</text>
+<rect x="340" y="180" width="140" height="48" rx="8"/><text x="410" y="208" text-anchor="middle" fill="currentColor" stroke="none">Group model</text>
+<rect x="525" y="95" width="130" height="56" rx="8"/><text x="590" y="119" text-anchor="middle" fill="currentColor" stroke="none">Suggestions</text><text x="590" y="137" text-anchor="middle" fill="currentColor" stroke="none">+ confidence</text>
+<rect x="700" y="20" width="150" height="56" rx="8"/><text x="775" y="44" text-anchor="middle" fill="currentColor" stroke="none">Human reviews</text><text x="775" y="62" text-anchor="middle" fill="currentColor" stroke="none">and corrects</text>
+<rect x="700" y="150" width="150" height="56" rx="8"/><text x="775" y="174" text-anchor="middle" fill="currentColor" stroke="none">Saved ticket</text><text x="775" y="192" text-anchor="middle" fill="currentColor" stroke="none">(SQLite per tenant)</text>
+<path d="M130 123H173" marker-end="url(#ar)"/><path d="M295 123C320 123 320 44 338 44" marker-end="url(#ar)"/><path d="M295 123H338" marker-end="url(#ar)"/><path d="M295 123C320 123 320 204 338 204" marker-end="url(#ar)"/>
+<path d="M480 44C505 44 505 123 523 123" marker-end="url(#ar)"/><path d="M480 124H523" marker-end="url(#ar)"/><path d="M480 204C505 204 505 123 523 123" marker-end="url(#ar)"/>
+<path d="M655 110C680 110 680 48 698 48" marker-end="url(#ar)"/><path d="M775 76V148" marker-end="url(#ar)"/>
+</g></svg>
+<figcaption class="dim">One ticket text goes into three independent models. A person has the last word.</figcaption></figure>
+
+<h3>Why three separate models</h3>
+<div class="box"><b class="t">Why</b><p>Category, priority and group are different questions with different clues. Priority depends on urgency words; group often follows category. Separate models can each be measured, rejected or replaced alone. If the priority model is weak, category and group still work. That is exactly what happened (section 13).</p></div>
+
+<h3>The two phases</h3>
+<table><tr><th>Phase</th><th>What happens</th><th>When</th></tr>
+<tr><td><b>Training</b></td><td>The model reads many tickets whose answers are known and learns patterns.</td><td>Offline, by a script, once per tenant</td></tr>
+<tr><td><b>Inference</b></td><td>The trained model sees a new ticket and guesses.</td><td>Live, every time you press Classify</td></tr></table>
+
+<h2 id="s2" data-part="Tools">2. The tools around the code</h2>
+<div class="box good"><b class="t">In one line</b><p>Before any machine learning, you need an isolated Python, a list of packages, secret settings kept out of Git, and a Git repo.</p></div>
+
+<h3>Python and the virtual environment (venv)</h3>
+<p>A <b>virtual environment</b> is a private folder holding one project's Python packages. Without it, every project shares one global set and versions clash. We use <code>.venv</code> inside the repo with Python 3.14.3.</p>
+<p>.NET comparison: it is like each solution having its own NuGet package folder instead of one global one.</p>
+<pre><code>py -3.14 -m venv .venv          # create it (once)
+.venv\Scripts\python.exe script.py   # run with the project's Python</code></pre>
+
+<h3>pip and requirements.txt</h3>
+<p><b>pip</b> installs packages. <code>requirements.txt</code> lists them with exact versions, like a lock file, so a second machine gets the same ones. Ours:</p>
+<pre><code>scikit-learn==1.10.0   # the machine-learning library
+pandas==3.1.2          # tables of data
+joblib==1.6.0          # save and load trained models
+fastapi==0.168.3       # the web API
+uvicorn==0.58.0        # the server that runs FastAPI
+pydantic==2.14.4       # checks the shape of incoming data
+pytest==9.2.0          # tests
+openpyxl==3.1.5        # read and write Excel files
+httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
+<span class="file">requirements.txt</span>
+
+<h3>.env, .env.example and .gitignore</h3>
+<table><tr><th>File</th><th>Purpose</th><th>In Git?</th></tr>
+<tr><td><code>.env</code></td><td>Real local settings (paths, a throwaway database password)</td><td>No</td></tr>
+<tr><td><code>.env.example</code></td><td>Template listing every variable with a comment, no secrets</td><td>Yes</td></tr>
+<tr><td><code>.gitignore</code></td><td>Tells Git to ignore <code>.venv/</code>, <code>.env</code>, <code>data/</code>, <code>models/</code>, <code>tickets/</code>, caches</td><td>Yes</td></tr></table>
+<div class="box"><b class="t">Why</b><p>Settings that change per machine belong in environment variables. If one is missing, the app stops at start-up and names it. It does not silently guess a default, because a guess works locally and fails later in another environment. Data and models are ignored because they can contain customer-derived content and are rebuilt by scripts.</p></div>
+
+<h3>Git, Docker and PostgreSQL (only for getting the data)</h3>
+<p><b>Git</b> is initialised but there are no commits yet. <b>Docker</b> ran a throwaway PostgreSQL container (<code>aitc-pg</code>, port 5433) only to read your database dump. The app itself never talks to PostgreSQL.</p>
+
+<h3>PowerShell run pattern</h3>
+<pre><code>$env:PYTHONPATH = "src"
+.venv\Scripts\python.exe scripts\train_from_excel.py ...</code></pre>
+<p><code>PYTHONPATH=src</code> lets Python find our package <code>aitc</code> under <code>src/</code>. (<code>python -I</code> ignores it, which cost us one failed run.)</p>
+
+<h2 id="s3" data-part="Tools">3. Every library, and why it is here</h2>
+<div class="scroll"><table>
+<tr><th>Library</th><th>What it is</th><th>Where we use it</th></tr>
+<tr><td><b>pandas</b></td><td>Tables in memory (DataFrames), like a spreadsheet you can program</td><td>Loading Excel, cleaning, splitting</td></tr>
+<tr><td><b>openpyxl</b></td><td>Reads/writes <code>.xlsx</code> files (pandas uses it)</td><td>Tenant data sheets, training report</td></tr>
+<tr><td><b>scikit-learn</b></td><td>Classic machine learning toolbox</td><td>TF-IDF, logistic regression, metrics, Pipeline</td></tr>
+<tr><td><b>joblib</b></td><td>Saves Python objects (trained models) to a file and loads them</td><td>Model registry</td></tr>
+<tr><td><b>pydantic</b></td><td>Declares what valid data looks like and rejects the rest</td><td>API request bodies</td></tr>
+<tr><td><b>FastAPI</b></td><td>Web framework: URL routes become Python functions</td><td>The API</td></tr>
+<tr><td><b>uvicorn</b></td><td>The server process that runs the FastAPI app</td><td>Start command</td></tr>
+<tr><td><b>httpx</b></td><td>HTTP client; FastAPI's <code>TestClient</code> uses it</td><td>API tests</td></tr>
+<tr><td><b>pytest</b></td><td>Finds and runs test functions</td><td>70 tests</td></tr>
+<tr><td><b>sqlite3</b></td><td>Built into Python: a database in one file</td><td>Saved tickets, one file per tenant</td></tr>
+<tr><td><b>tomllib / TOML</b></td><td>Built in. A simple settings file format</td><td><code>config/training.toml</code>, <code>inference.toml</code></td></tr>
+</table></div>
+<h3>pydantic in one example</h3>
+<p>The API says a ticket needs a title. If someone sends nonsense, pydantic rejects it before our code runs. Our handler then returns only field names and messages, never the ticket text, so private text cannot leak into an error.</p>
+
+<h2 id="s4" data-part="Data">4. The data</h2>
+<div class="box good"><b class="t">In one line</b><p>Each tenant is one Excel sheet of tickets with a title, description and the three answers. We have no real tenant data, so every trained model so far uses invented tenants.</p></div>
+<h3>Vocabulary</h3>
+<table><tr><th>Term</th><th>Meaning here</th></tr>
+<tr><td>Tenant</td><td>One customer organisation. In a multi-tenant database, usually an organisation id column.</td></tr>
+<tr><td>Row / example</td><td>One ticket.</td></tr>
+<tr><td>Feature</td><td>An input the model sees. Here: the text.</td></tr>
+<tr><td>Label / target</td><td>The answer we want to predict: category, priority or group.</td></tr>
+<tr><td>Labelled row</td><td>A ticket where that answer is filled in by a human.</td></tr>
+<tr><td>Class</td><td>One possible answer, e.g. "Billing".</td></tr>
+<tr><td>Taxonomy</td><td>The full list of classes a tenant uses.</td></tr></table>
+
+<h3>What we found in your dump</h3>
+<p>The small PostgreSQL dump I was given was mostly <b>internal test tickets</b>. A model trained on test tickets only learns test tickets, so we could not use it to measure real accuracy.</p>
+
+<h3>The synthetic tenants</h3>
+<p>Because you had no other data, I generated invented tenants with a fixed random seed. Each one tests something on purpose:</p>
+<div class="scroll"><table>
+<tr><th>Tenant</th><th>Why it exists</th></tr>
+<tr><td><code>synth-clean-large</code></td><td>The easy, well-behaved case. Should train well.</td></tr>
+<tr><td><code>synth-clean-large__noise10 / 20 / 40</code></td><td>Same data with 10%, 20%, 40% of labels deliberately wrong. Shows how noise hurts.</td></tr>
+<tr><td><code>synth-imbalanced</code></td><td>Some classes are rare. Tests the gate and class weights.</td></tr>
+<tr><td><code>synth-missing-labels</code></td><td>Many blank labels. Tests cleaning.</td></tr>
+<tr><td><code>synth-other-taxonomy</code></td><td>Different labels (Hardware, Software, Network, P1-P4). Proves tenants differ.</td></tr>
+<tr><td><code>synth-random-labels</code></td><td>Labels are random. The gate <b>must reject</b> this one.</td></tr>
+<tr><td><code>synth-small</code></td><td>Too few rows. The gate must reject it.</td></tr></table></div>
+<div class="box warn"><b class="t">Important limit</b><p>In this invented data, <b>category follows the topic sentence</b> and <b>priority follows one urgency sentence</b> from a fixed list. High scores prove the pipeline works. They do not predict accuracy on real tickets.</p></div>
+
+<h3>Masking: removing personal data</h3>
+<p>Before text goes into any Excel file, <code>masking.py</code> strips HTML, then replaces emails, URLs, phone numbers (9+ digits), long numbers (5+ digits) and known person names (taken from your database) with placeholders like <code>[PERSON_3]</code>. A residual check counts what still looks personal. Known gaps: unknown names, names glued to other characters, signature boilerplate.</p>
+
+<h2 id="s5" data-part="Machine learning">5. Turning text into numbers</h2>
+<div class="box good"><b class="t">In one line</b><p>Models only understand numbers. TF-IDF scores every word by how often it appears in this ticket and how rare it is across all tickets.</p></div>
+
+<h3>Bag of words</h3>
+<p>Ignore word order. Count words. "Refund my payment" becomes counts for <i>refund</i>, <i>my</i>, <i>payment</i>. Crude, but for ticket routing the words carry most of the signal.</p>
+
+<h3>TF-IDF</h3>
+<table><tr><th>Part</th><th>Meaning</th></tr>
+<tr><td><b>TF</b> (term frequency)</td><td>How often the word appears in this ticket</td></tr>
+<tr><td><b>IDF</b> (inverse document frequency)</td><td>How rare the word is across all tickets. Rare = informative. "the" appears everywhere, so it gets a low weight; "refund" appears in few tickets, so it gets a high weight.</td></tr></table>
+<p>scikit-learn's smoothed formula: <code>idf = ln((1 + n) / (1 + df)) + 1</code>, where <code>n</code> = number of tickets and <code>df</code> = tickets containing the word.</p>
+
+<div class="card" id="tfidf">
+<h4>Try it: TF-IDF on four tiny tickets</h4>
+<ol id="tfdocs" class="dim" style="margin:0 0 10px 18px"></ol>
+<p>Click a word:</p><div class="row" id="tfwords"></div>
+<div class="grid" id="tfout" style="margin-top:10px"></div>
+<p class="dim" id="tfnote"></p>
+</div>
+
+<h3>The settings we use</h3>
+<pre><code>TfidfVectorizer(ngram_range=(1, cfg.ngram_max), min_df=cfg.min_df,
+                sublinear_tf=True, strip_accents="unicode")</code></pre>
+<span class="file">src/aitc/training/models.py</span>
+<table><tr><th>Setting</th><th>Our value</th><th>Meaning</th></tr>
+<tr><td><code>ngram_range</code></td><td>(1, 2)</td><td>Use single words and pairs of neighbouring words ("credit card"). Pairs keep a little word order.</td></tr>
+<tr><td><code>min_df</code></td><td>2</td><td>Ignore words seen in fewer than 2 tickets. They are usually typos or names and cannot generalise.</td></tr>
+<tr><td><code>sublinear_tf</code></td><td>True</td><td>Use 1 + ln(count) instead of the raw count, so a word repeated 20 times is not 20 times stronger.</td></tr>
+<tr><td><code>strip_accents</code></td><td>"unicode"</td><td>Treat "café" and "cafe" as the same word.</td></tr></table>
+
+<details><summary>Test yourself</summary><p>Why does a word that appears in every ticket get a low weight? Because it cannot help tell tickets apart. Why <code>min_df=2</code>? A word in only one training ticket cannot be learned from, it would only help memorise that ticket.</p></details>
+
+<h2 id="s6" data-part="Machine learning">6. The model: logistic regression</h2>
+<div class="box good"><b class="t">In one line</b><p>For each class, add up evidence from the words (each word has a learned weight), then turn the total into a probability between 0 and 1.</p></div>
+<h3>The idea</h3>
+<p>For class "Billing", every word has a weight learned from the data: <i>refund</i> +3.1, <i>invoice</i> +2.4, <i>password</i> −1.8. The model sums the weights of the words in the ticket. That sum (the <b>score</b>, or logit) can be any number. The <b>sigmoid</b> function squashes it into 0 to 1.</p>
+
+<div class="card" id="sig">
+<h4>Try it: the sigmoid curve</h4>
+<div class="row"><label for="sz">Score</label><input id="sz" type="range" min="-8" max="8" step="0.1" value="0" style="flex:1;min-width:160px"><b id="szv">0.0</b></div>
+<svg viewBox="0 0 400 170" role="img" aria-label="Sigmoid curve with a movable point" id="sigsvg"></svg>
+<p id="sigtxt" class="dim"></p>
+</div>
+
+<h3>More than two classes</h3>
+<p>We have 5 categories, not 2. scikit-learn gives one probability per class and they add up to 1 (the multi-class generalisation of the sigmoid is called <b>softmax</b>). The highest is the prediction, and that highest probability is what the page shows as "confidence".</p>
+<div class="box warn"><b class="t">Confidence is not certainty</b><p>It means "how strongly the model prefers this answer given what it learned". If the training data had a bias, the model can be confidently wrong.</p></div>
+
+<h3>Settings that shape the model</h3>
+<pre><code>LogisticRegression(alpha=1.0 / c,
+                   class_weight=None if cfg.class_weight == "none" else "balanced",
+                   max_iter=2000)</code></pre>
+<span class="file">src/aitc/training/models.py</span>
+<table><tr><th>Setting</th><th>Meaning</th></tr>
+<tr><td><code>C</code> (we pass <code>alpha = 1/C</code>)</td><td><b>Regularisation strength.</b> Small C = strong penalty on big weights = simpler model. Large C = model may fit quirks. scikit-learn 1.10 deprecates <code>C</code> in favour of <code>alpha = 1/C</code>; it is the same model.</td></tr>
+<tr><td><code>class_weight="balanced"</code></td><td>Mistakes on rare classes count more, so the model does not just ignore them.</td></tr>
+<tr><td><code>max_iter=2000</code></td><td>The optimiser may take up to 2000 steps to find the best weights. We saw no non-convergence warnings.</td></tr></table>
+
+<h3>Bias, variance, overfitting, regularisation</h3>
+<table><tr><th>Term</th><th>Plain meaning</th></tr>
+<tr><td>Underfitting (high bias)</td><td>Model too simple. Bad on training data and new data.</td></tr>
+<tr><td>Overfitting (high variance)</td><td>Model memorised the training data. Great on training, bad on new data.</td></tr>
+<tr><td>Regularisation</td><td>A penalty on large weights that pushes toward the simpler model. Controlled by <code>C</code>.</td></tr></table>
+<div class="box"><b class="t">Why logistic regression and not a neural network</b><p>It trains in a second, needs no GPU, and you can inspect which words drove a decision. On small data a simple model often matches a complex one. A neural or embedding model is left as a later challenger (plan M8), to be adopted only if it clearly beats this baseline.</p></div>
+
+<h2 id="s7" data-part="Machine learning">7. How we train, step by step</h2>
+<div class="box good"><b class="t">In one line</b><p>Clean the data, split it into train / validation / test, pick the best C on validation, refit, and score once on test.</p></div>
+
+<div class="card" id="stepper">
+<h4>Click through the pipeline</h4>
+<div class="row" id="stbtns"></div>
+<div id="stbody" style="margin-top:10px"></div>
+</div>
+
+<h3>Why three sets</h3>
+<table><tr><th>Set</th><th>Share</th><th>Used for</th><th>Analogy</th></tr>
+<tr><td>Train</td><td>70%</td><td>The model learns weights</td><td>Textbook</td></tr>
+<tr><td>Validation</td><td>15%</td><td>Choosing C (a setting)</td><td>Practice exam</td></tr>
+<tr><td>Test</td><td>15%</td><td>One final honest score</td><td>The real exam, seen once</td></tr></table>
+<div class="box warn"><b class="t">Data leakage</b><p>If the same ticket text appears in train and test, the model has seen the answers and the score is a lie. We remove duplicates and conflicting duplicates (same text, different labels) before splitting, and a test checks that no identical text appears in more than one split.</p></div>
+
+<h3>Tuning C</h3>
+<pre><code>def tune_c(cfg, train, val, target):
+    scores = {}
+    for c in cfg.c_grid:                       # [0.1, 1.0, 10.0]
+        model = build_pipeline(cfg, c).fit(train["text"], train[target])
+        scores[c] = f1_score(val[target], model.predict(val["text"]), average="macro", zero_division=0)
+    best = max(scores, key=lambda c: (scores[c], -c))   # tie: smaller C (simpler model)
+    return best, scores</code></pre>
+<span class="file">src/aitc/training/models.py (shortened)</span>
+<p>This is a <b>hyperparameter search</b>: try each value, keep the best on validation. <b>Hyperparameters</b> are settings you choose; <b>parameters</b> (the word weights) are learned. After picking C, the final model is refit on train + validation, then scored once on test.</p>
+<div class="box warn"><b class="t">Known weakness</b><p>For category and group the best C was the largest in the grid (10). That suggests the grid is too narrow and should be widened (for example up to 100).</p></div>
+
+<h3>Why a Pipeline</h3>
+<p>TF-IDF and the classifier sit in one <code>Pipeline</code> object. The vocabulary is therefore learned from training text only and the same steps run on new tickets. It also means one file holds everything needed to predict.</p>
+
+<h3>Reproducibility</h3>
+<p><code>seed = 42</code> fixes the random split, so the same data gives the same split and the same metrics on a re-run.</p>
+
+<h2 id="s8" data-part="Machine learning">8. How we measure a model</h2>
+<div class="box good"><b class="t">In one line</b><p>Accuracy alone can lie. We also check per-class precision and recall, compare to a "just guess the biggest class" baseline, and show how uncertain the score is.</p></div>
+
+<h3>Why accuracy can lie</h3>
+<p>If 90% of tickets are "Medium", always guessing "Medium" scores 90% and is useless. That is the <b>baseline</b>. A model has to beat it.</p>
+
+<h3>Precision, recall, F1</h3>
+<table><tr><th>Metric</th><th>Question it answers</th><th>Formula</th></tr>
+<tr><td>Precision</td><td>When it says "Billing", how often is it right?</td><td>TP / (TP + FP)</td></tr>
+<tr><td>Recall</td><td>Of all real "Billing" tickets, how many did it find?</td><td>TP / (TP + FN)</td></tr>
+<tr><td>F1</td><td>One number balancing both</td><td>2PR / (P + R)</td></tr></table>
+<div class="card" id="prf">
+<h4>Try it: one class, one confusion</h4>
+<div class="grid">
+<div><label for="tp">True positives (TP)</label><input id="tp" type="number" min="0" value="40"></div>
+<div><label for="fp">False positives (FP)</label><input id="fp" type="number" min="0" value="10"></div>
+<div><label for="fn">False negatives (FN)</label><input id="fn" type="number" min="0" value="20"></div>
+<div><label for="tn">True negatives (TN)</label><input id="tn" type="number" min="0" value="130"></div></div>
+<div class="grid" style="margin-top:10px">
+<div class="stat"><span>Precision</span><b id="op">-</b></div><div class="stat"><span>Recall</span><b id="or">-</b></div>
+<div class="stat"><span>F1</span><b id="of">-</b></div><div class="stat"><span>Accuracy</span><b id="oa">-</b></div></div>
+<p class="dim">FP = said "Billing", was not. FN = was "Billing", missed it.</p></div>
+
+<h3>Macro vs weighted F1</h3>
+<table><tr><th>Type</th><th>How</th><th>Use</th></tr>
+<tr><td>Macro F1</td><td>Average F1 over classes, every class counts equally</td><td>Exposes a model that ignores rare classes. Our tuning score.</td></tr>
+<tr><td>Weighted F1</td><td>Average weighted by how many tickets each class has</td><td>Reflects day-to-day performance</td></tr></table>
+
+<h3>Wilson 95% interval</h3>
+<p>A score on 219 test tickets is itself uncertain. The Wilson interval gives a range. For priority on <code>synth-clean-large</code>: accuracy 0.854, interval 0.80 to 0.89. More test rows, narrower range.</p>
+<pre><code>def wilson_interval(successes, n, z=1.96):
+    if n == 0:
+        return 0.0, 1.0
+    p = successes / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)</code></pre>
+<span class="file">src/aitc/training/evaluate.py</span>
+
+<h3>Confusion matrix</h3>
+<p>A grid: rows are the true class, columns are what the model said. The diagonal is correct answers; everything off the diagonal shows <i>which</i> classes get mixed up. It is in the training report charts.</p>
+
+<h3>Confidence coverage</h3>
+<p>For thresholds 0.5, 0.7, 0.9 we record: <b>coverage</b> (share of tickets the model is at least that sure about) and <b>accuracy among those</b>. This tells you where to set the "low confidence" flag.</p>
+
+<h2 id="s9" data-part="Machine learning">9. The quality gate</h2>
+<div class="box good"><b class="t">In one line</b><p>A trained model is only made available if it passes every rule. Otherwise the reports are kept but no model is promoted.</p></div>
+<div class="scroll"><table><tr><th>Rule</th><th>Value now</th><th>Catches</th></tr>
+<tr><td><code>min_train_rows</code></td><td>200</td><td>Too little data</td></tr>
+<tr><td><code>min_test_rows</code></td><td>40</td><td>A test too small to trust</td></tr>
+<tr><td><code>min_macro_f1_over_baseline</code></td><td>0.10</td><td>Model no better than guessing the biggest class</td></tr>
+<tr><td><code>min_weighted_f1</code></td><td>0.60</td><td>Generally poor model</td></tr>
+<tr><td><code>min_recall_for_large_classes</code> (classes with over 10 test rows)</td><td>0.20</td><td>A model that ignores a big class</td></tr></table></div>
+<pre><code>gain = metrics["macro_f1"] - metrics["baseline_macro_f1"]
+checks["beats_baseline"] = gain &gt;= gate.min_macro_f1_over_baseline
+...
+checks["weighted_f1"] = metrics["weighted_f1"] &gt;= gate.min_weighted_f1</code></pre>
+<span class="file">src/aitc/training/gate.py (excerpt)</span>
+<div class="box warn"><b class="t">Known weakness</b><p>The gate passed <code>synth-imbalanced</code> group at macro F1 0.35, which is weak. I proposed adding an absolute minimum macro F1 (for example 0.50). All thresholds are my placeholders, not approved numbers.</p></div>
+<div class="box"><b class="t">Why a gate at all</b><p>Without one, a model trained on bad or tiny data would silently start labelling real tickets. A gate turns "is this good enough?" into a written rule that fails loudly with reasons.</p></div>
+
+<h2 id="s10" data-part="System">10. The model registry (saved models)</h2>
+<div class="box good"><b class="t">In one line</b><p>Each training run saves a new versioned folder; a small <code>current.json</code> points to the good one, and moves only if the gate passed.</p></div>
+<pre><code>models/
+  synth-clean-large/
+    priority/
+      20261221T100325736Z-a524dfc/
+        metadata.json    # settings, data sizes, seed, versions
+        metrics.json     # all test scores
+        gate.json        # passed or failed, and why
+        model.joblib     # the trained pipeline (only if passed) + SHA-256 hash
+      current.json       # which version is live</code></pre>
+<ul>
+<li><b>Versioned folders</b>: you can roll back by pointing <code>current.json</code> at an older version.</li>
+<li><b>SHA-256 hash</b>: loading checks the file's fingerprint, so a tampered or corrupted model is refused. Loading a pickle-style file from an untrusted place can run code, so the hash check matters.</li>
+<li><b>Failed runs</b> keep their reports but no model file, so you can see why it failed.</li></ul>
+<p>Result so far: 27 runs across 9 tenants, 17 promoted.</p>
+
+<h2 id="s11" data-part="System">11. Inference: using the model</h2>
+<div class="box good"><b class="t">In one line</b><p>A request names one tenant; we load only that tenant's current models and return a label, confidence and status per target.</p></div>
+<pre><code>probs = model.predict_proba([text])[0]
+order = probs.argsort()[::-1][: self._cfg.top_k]
+top = [{"label": str(model.classes_[i]), "score": float(probs[i])} for i in order]
+confidence = top[0]["score"]
+status = "ok" if confidence &gt;= self._cfg.low_confidence_threshold else "low_confidence"</code></pre>
+<span class="file">src/aitc/inference/service.py (excerpt)</span>
+<table><tr><th>Status</th><th>Meaning</th></tr>
+<tr><td><code>ok</code></td><td>Confidence at or above 0.5 (set in <code>config/inference.toml</code>)</td></tr>
+<tr><td><code>low_confidence</code></td><td>Below 0.5. The page shows a badge asking you to check.</td></tr>
+<tr><td><code>no_model</code></td><td>This tenant has no passing model for that target</td></tr></table>
+<h3>Tenant isolation, three layers</h3>
+<ol>
+<li><b>Tenant id format</b>: only <code>^[a-z0-9][a-z0-9_-]{1,40}$</code>. No slashes, no dots, so no path tricks like <code>../</code>.</li>
+<li><b>Folder check</b>: <code>tenant_dir()</code> verifies the resulting path stays inside the models folder. A tenant without a model folder is "unknown" (404).</li>
+<li><b>Cache key</b>: models are cached in memory by <code>(tenant, target, version)</code> with a least-recently-used limit, so one tenant can never be served another's model.</li></ol>
+<p><b>top_k = 3</b> returns the three most likely labels, shown as "Other likely".</p>
+
+<h2 id="s12" data-part="System">12. The API</h2>
+<div class="box good"><b class="t">In one line</b><p>FastAPI exposes six routes under <code>/api/v1</code> and also serves the web page.</p></div>
+<div class="scroll"><table><tr><th>Route</th><th>Does</th></tr>
+<tr><td><code>GET /health</code></td><td>Is the service up</td></tr>
+<tr><td><code>GET /tenants</code></td><td>Tenants that have a model folder</td></tr>
+<tr><td><code>GET /tenants/{id}/taxonomy</code></td><td>The labels each of that tenant's models can output</td></tr>
+<tr><td><code>POST /tenants/{id}/predict</code></td><td>Classify a title and description</td></tr>
+<tr><td><code>POST /tenants/{id}/tickets</code></td><td>Save a ticket with the final (human-checked) labels</td></tr>
+<tr><td><code>GET /tenants/{id}/tickets</code></td><td>Recent tickets for the tenant</td></tr></table></div>
+<pre><code>@api.post("/tenants/{tenant_id}/predict")
+def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
+    result = asdict(service.predict(tenant_id, body.title, body.description))
+    log.info("predict tenant=%s", tenant_id)   # tenant id only, never the ticket text
+    return result</code></pre>
+<span class="file">src/aitc/api/app.py</span>
+<h3>Design choices worth knowing</h3>
+<ul>
+<li><b>One error shape</b>: <code>{"error": {"code", "message", "details?"}}</code> for every failure.</li>
+<li><b>Validation errors do not echo input</b>: pydantic normally includes the bad value; we strip it so ticket text is never sent back.</li>
+<li><b>Logs hold no ticket text</b>: tested with a unique phrase.</li>
+<li><b>Final labels are checked</b>: a label that is not in the tenant's taxonomy is rejected with 422.</li>
+<li><b>Security headers</b>: <code>nosniff</code>, <code>no-referrer</code>, <code>Content-Security-Policy: default-src 'self'</code>.</li>
+<li><b>Unknown tenant never creates a ticket store</b>: a typo cannot create stray folders.</li>
+<li><b>was_corrected</b> is computed on the server by comparing the model's snapshot to the human's final choice. This is the seed of future training data: the corrections are the most valuable labels.</li>
+<li><b>No authentication</b> yet. It is a POC and runs on localhost only.</li></ul>
+
+<h2 id="s13" data-part="System">13. The web page, and the "error" you saw</h2>
+<div class="box good"><b class="t">In one line</b><p>The page calls the API, shows editable suggestions with a confidence bar, and saves the ticket. No real error occurred; priority just looks weak on normal text.</p></div>
+<h3>What I checked</h3>
+<ul><li>Server log: every request returned 200 or 201.</li>
+<li>All 9 tenants: taxonomy, predict and list all returned 200.</li>
+<li>Only one real failure exists: <code>GET /favicon.ico</code> returns 404 (the page has no icon). It shows as a red line in browser developer tools but is harmless.</li></ul>
+
+<h3>Why Classify "does not classify properly"</h3>
+<p>I tested <code>synth-clean-large</code> with realistic tickets:</p>
+<div class="scroll"><table><tr><th>Ticket</th><th>Category</th><th>Priority</th><th>Group</th></tr>
+<tr><td>Cannot log in to my account (URGENT...)</td><td>Login Access 100%</td><td>High 31% (low)</td><td>Identity Team 91%</td></tr>
+<tr><td>App crashes on save</td><td>Bug Report 100%</td><td>Critical 30% (low)</td><td>Engineering 94%</td></tr>
+<tr><td>Please add dark mode</td><td>Feature Request 99%</td><td>Low 28% (low)</td><td>Product 94%</td></tr>
+<tr><td>Package not delivered</td><td>Shipping 99%</td><td>High 28% (low)</td><td>Logistics 97%</td></tr>
+<tr><td>Charged twice</td><td>Billing 99%</td><td>Medium 29% (low)</td><td>Finance Team 97%</td></tr>
+<tr><td>"hello" / "help"</td><td>Login Access 34% (low)</td><td>Critical 28% (low)</td><td>Escalations 49% (low)</td></tr></table></div>
+<div class="box warn"><b class="t">What this shows</b>
+<p><b>Category and group are right.</b> Priority sits near 25-30%, which is about chance for 4 classes, and the page flags it "low confidence".</p>
+<p>Reason: in the invented data, priority was written from a fixed list of urgency sentences ("This is blocking my team today."). Your real-style tickets do not contain those sentences, so the model has nothing to go on. When I added them, priority came out right:</p></div>
+<div class="scroll"><table><tr><th>Sentence added</th><th>Priority predicted</th></tr>
+<tr><td>No rush, whenever you have time.</td><td>Low 48%</td></tr>
+<tr><td>It is affecting my work a little.</td><td>Medium 45%</td></tr>
+<tr><td>This is blocking my team today.</td><td>High 41%</td></tr>
+<tr><td>Production is down and we are losing money.</td><td>Critical 57%</td></tr></table></div>
+<p>So the model works on what it was taught. The limit is the invented training data, not a bug in the page. The test score (accuracy 0.85) was measured on tickets that <i>do</i> contain those sentences.</p>
+<div class="box"><b class="t">What would fix it for real</b><p>Train on real tickets with real priorities. Words like "urgent" and "asap" would then carry weight, and the priority model would learn them. My confidence values staying under about 60% even when right is probably because 15% of the invented urgency sentences were deliberately random and priority hangs on one short sentence; I have not verified that.</p></div>
+<p><b>If you saw a different message</b> (red text under the form, or something in the browser console), tell me its exact words and which action triggered it. I could not reproduce one.</p>
+
+<h2 id="s14" data-part="System">14. Tests</h2>
+<div class="box good"><b class="t">In one line</b><p>70 automated tests prove the plumbing works and that the safety rules hold. They do not prove the model is accurate on real data.</p></div>
+<table><tr><th>File</th><th>Guards</th></tr>
+<tr><td><code>test_masking.py</code></td><td>Emails, phones, URLs, names are masked (invented examples)</td></tr>
+<tr><td><code>test_synthetic.py</code></td><td>Generator is deterministic and its labels follow its rules</td></tr>
+<tr><td><code>test_tenants.py</code></td><td><code>../x</code>, absolute paths, empty ids are rejected</td></tr>
+<tr><td><code>test_training.py</code></td><td>Splits, gate decisions, registry, no leakage</td></tr>
+<tr><td><code>test_inference.py</code></td><td>Tenants only return their own labels; tampered model refused</td></tr>
+<tr><td><code>test_api.py</code></td><td>Routes, error shape, isolation, no ticket text in logs or errors</td></tr></table>
+<pre><code>def test_logs_contain_no_ticket_text(client, caplog):
+    secret = "unique-ticket-phrase-xyz"
+    with caplog.at_level(logging.INFO, logger="aitc.api"):
+        client.post(f"{BASE}/tenants/tenant-a/predict", json={"title": secret, "description": secret})
+        _create(client, "tenant-a", title=secret)
+    assert "predict tenant=tenant-a" in caplog.text and secret not in caplog.text</code></pre>
+<span class="file">tests/unit/test_api.py</span>
+<p>A <b>fixture</b> (like <code>client</code>) is setup code pytest hands to a test. A <b>TestClient</b> calls the API in memory without starting a server.</p>
+
+<h2 id="s15" data-part="Training terms">15. Training terms: epoch, batch, loss and friends</h2>
+<div class="box good"><b class="t">In one line</b><p>These words describe <i>how a model is trained step by step</i>. Our logistic regression barely needs them. Neural networks live by them.</p></div>
+<div class="scroll"><table><tr><th>Term</th><th>Meaning</th><th>Picture</th></tr>
+<tr><td><b>Epoch</b></td><td>One full pass over all training data</td><td>Reading the whole textbook once</td></tr>
+<tr><td><b>Batch</b></td><td>A small group of examples used for one update</td><td>One chapter</td></tr>
+<tr><td><b>Step / iteration</b></td><td>One update of the weights</td><td>One revision session</td></tr>
+<tr><td><b>Loss</b></td><td>A number for how wrong the model is. Lower is better.</td><td>Red marks on a test</td></tr>
+<tr><td><b>Gradient descent</b></td><td>Nudge weights in the direction that lowers the loss</td><td>Walking downhill in fog</td></tr>
+<tr><td><b>Learning rate</b></td><td>Size of each nudge. Too big overshoots, too small is slow.</td><td>Step length</td></tr>
+<tr><td><b>Convergence</b></td><td>Loss stops improving</td><td>Reached the bottom</td></tr>
+<tr><td><b>Early stopping</b></td><td>Stop when validation score stops improving</td><td>Stop once practice tests stop improving</td></tr></table></div>
+<p>Arithmetic: 1,000 tickets, batch size 100 → 10 steps per epoch; 5 epochs → 50 steps.</p>
+
+<h3>Is an epoch needed for logistic regression?</h3>
+<div class="box"><b class="t">Accurate answer</b><p>The <b>model</b> (logistic regression) and the <b>training method</b> are separate choices. Epochs belong to the training method.</p></div>
+<table><tr><th>Training method</th><th>Epochs?</th></tr>
+<tr><td><b>lbfgs</b> (ours)</td><td>It repeats up to <code>max_iter</code> times, each time looking at all the data, and stops when converged. You do not pick epochs.</td></tr>
+<tr><td><b>SGD</b> (<code>SGDClassifier(loss="log_loss")</code>)</td><td>Yes: real epochs, batches and a learning rate.</td></tr></table>
+<p>Our data is small, so lbfgs is fast and needs no tuning. With millions of tickets you would switch to SGD, and with neural networks epochs always apply.</p>
+<h3>The overfitting picture</h3>
+<svg viewBox="0 0 420 190" role="img" aria-label="Training loss keeps falling while validation loss starts rising">
+<g fill="none" stroke-width="2.5"><path d="M30 25C80 90 140 130 390 152" stroke="var(--accent)"/><path d="M30 35C70 80 110 105 170 108C240 112 300 90 390 55" stroke="var(--warn)"/></g>
+<line x1="30" y1="170" x2="400" y2="170" stroke="currentColor"/><line x1="30" y1="15" x2="30" y2="170" stroke="currentColor"/>
+<line x1="170" y1="15" x2="170" y2="170" stroke="currentColor" stroke-dasharray="4 4"/>
+<text x="176" y="30" font-size="11" fill="currentColor">stop here (early stopping)</text>
+<text x="245" y="170" dy="-6" font-size="11" fill="var(--accent)">training loss keeps falling</text>
+<text x="240" y="55" font-size="11" fill="var(--warn)">validation loss rises</text>
+<text x="200" y="186" font-size="11" fill="currentColor" text-anchor="middle">epochs →</text></svg>
+<div class="box warn"><b class="t">Not run yet</b><p>I offered a small experiment: train scikit-learn's <code>MLPClassifier</code> (a small neural network; it exposes <code>max_iter</code> as epochs, <code>batch_size</code>, <code>learning_rate_init</code>, <code>loss_curve_</code>, <code>early_stopping</code>) on one synthetic tenant and plot the curves. It has not been run.</p></div>
+
+<h2 id="s16" data-part="Results">16. Results and honest limits</h2>
+<div class="box good"><b class="t">In one line</b><p>The whole pipeline works end to end. The scores prove that, not real-world accuracy.</p></div>
+<h3>One real example (priority, <code>synth-clean-large</code>)</h3>
+<div class="grid">
+<div class="stat"><span>Test tickets</span><b>219</b></div>
+<div class="stat"><span>Accuracy</span><b>0.854</b></div>
+<div class="stat"><span>95% range</span><b>0.80 - 0.89</b></div>
+<div class="stat"><span>Macro F1</span><b>0.834</b></div>
+<div class="stat"><span>Baseline accuracy</span><b>0.447</b></div>
+<div class="stat"><span>Baseline macro F1</span><b>0.155</b></div></div>
+<h3>What is verified</h3>
+<ul><li>70 unit tests pass.</li><li>9 tenants trained: 27 runs, 17 promoted by the gate.</li><li>The page worked end to end in a browser (desktop layout).</li><li>Random-label and too-small tenants were rejected by the gate, as intended.</li></ul>
+<h3>What is not verified</h3>
+<ul>
+<li><b>Real accuracy</b>: no real tenant data was used.</li>
+<li>The page was not checked on a real phone.</li>
+<li>Gate thresholds, hours and other numbers in the spec are placeholders awaiting your approval.</li>
+<li>The "robustness" scores are near-perfect because the variants reuse the same templates.</li>
+<li>Masking has known gaps (listed in section 4).</li>
+<li>Embeddings (torch / sentence-transformers) on Python 3.14 are unverified.</li></ul>
+<h3>Suggested next steps (your decision)</h3>
+<ol><li>Provide real tenant data, or approve downloading a public ticket dataset (I need name, source and size approved first).</li>
+<li>Widen the C grid and add an absolute macro F1 gate rule.</li>
+<li>Run the MLP epoch experiment.</li>
+<li>First Git commit.</li></ol>
+
+<h2 id="s17" data-part="Reference">17. How to run everything</h2>
+<p>From <code>D:\AI POC\ClassificationOfTicketsPOC</code> in PowerShell:</p>
+<pre><code>$env:PYTHONPATH = "src"
+
+# Run the tests
+.venv\Scripts\python.exe -m pytest
+
+# Train all tenants from Excel
+.venv\Scripts\python.exe scripts\train_from_excel.py --input data\synthetic\synthetic_tenants.xlsx ...
+
+# Build the charts report
+.venv\Scripts\python.exe scripts\make_training_report.py
+
+# Start the app, then open http://127.0.0.1:8000
+.venv\Scripts\python.exe -m uvicorn --factory aitc.api.app:from_env --app-dir src --host 127.0.0.1 --port 8000</code></pre>
+<p class="dim">Script options (<code>--manifest</code>, <code>--report</code>) are shown by <code>--help</code>; I did not copy them all here.</p>
+
+<h2 id="s18" data-part="Reference">18. Glossary (A to Z)</h2>
+<input type="search" id="gq" placeholder="Search a term..." aria-label="Search glossary">
+<div class="scroll"><table id="gl"><tbody></tbody></table></div>
+
+<p class="dim" style="margin-top:40px">Source: the project at <code>D:\AI POC\ClassificationOfTicketsPOC</code>. Code excerpts are copied from the files named under each block.</p>
+</main>
+</div>
+
+<script>
+"use strict";
+/* theme */
+(function(){
+  var b=document.getElementById("themebtn");
+  b.addEventListener("click",function(){
+    var cur=document.documentElement.getAttribute("data-theme");
+    var dark=cur?cur==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme",dark?"light":"dark");
+  });
+})();
+
+/* table of contents from h2 */
+(function(){
+  var toc=document.getElementById("toc"),mt=document.getElementById("mtoc"),last="";
+  document.querySelectorAll("main h2").forEach(function(h){
+    var part=h.getAttribute("data-part");
+    if(part&&part!==last){
+      var p=document.createElement("a");p.className="part";p.textContent=part;toc.appendChild(p);last=part;
+    }
+    [toc,mt].forEach(function(host){
+      var a=document.createElement("a");a.href="#"+h.id;a.textContent=h.textContent;
+      if(host===mt){a.style.display="block";a.style.padding="4px 0";}
+      host.appendChild(a);
+    });
+  });
+})();
+
+/* TF-IDF toy */
+(function(){
+  var docs=["refund my payment please","payment failed refund needed","cannot login password reset","password reset link missing"];
+  var toks=docs.map(function(d){return d.split(" ");});
+  var vocab=Array.from(new Set([].concat.apply([],toks))).sort();
+  var n=docs.length;
+  var ol=document.getElementById("tfdocs");
+  docs.forEach(function(d,i){var li=document.createElement("li");li.textContent="Ticket "+(i+1)+": \""+d+"\"";ol.appendChild(li);});
+  var wrap=document.getElementById("tfwords"),out=document.getElementById("tfout"),note=document.getElementById("tfnote");
+  function show(w){
+    var df=toks.filter(function(t){return t.indexOf(w)>=0;}).length;
+    var idf=Math.log((1+n)/(1+df))+1;
+    out.innerHTML="";
+    function stat(l,v){var d=document.createElement("div");d.className="stat";var s=document.createElement("span");s.textContent=l;var b=document.createElement("b");b.textContent=v;d.appendChild(s);d.appendChild(b);out.appendChild(d);}
+    stat("Word",w);stat("In how many tickets (df)",df+" of "+n);stat("IDF",idf.toFixed(2));
+    toks.forEach(function(t,i){var tf=t.filter(function(x){return x===w;}).length;stat("Ticket "+(i+1)+" weight (tf x idf)",(tf*idf).toFixed(2));});
+    note.textContent=df===n?"This word is in every ticket, so IDF is at its minimum (1.0).":df===1?"Only one ticket has it, so IDF is high: it is a strong clue.":"Appears in some tickets: a medium clue.";
+    wrap.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.textContent===w);});
+  }
+  vocab.forEach(function(w){var b=document.createElement("button");b.className="ghost";b.type="button";b.textContent=w;b.addEventListener("click",function(){show(w);});wrap.appendChild(b);});
+  show("refund");
+})();
+
+/* sigmoid */
+(function(){
+  var svg=document.getElementById("sigsvg"),sl=document.getElementById("sz"),val=document.getElementById("szv"),txt=document.getElementById("sigtxt");
+  var W=400,H=170,pad=24;
+  function X(z){return pad+(z+8)/16*(W-2*pad);}
+  function Y(p){return H-pad-p*(H-2*pad);}
+  var d="";for(var z=-8;z<=8.01;z+=0.25){d+=(d?"L":"M")+X(z).toFixed(1)+" "+Y(1/(1+Math.exp(-z))).toFixed(1);}
+  function draw(z){
+    var p=1/(1+Math.exp(-z));
+    svg.innerHTML='<line x1="'+pad+'" y1="'+Y(0)+'" x2="'+(W-pad)+'" y2="'+Y(0)+'" stroke="currentColor" opacity=".4"/>'+
+      '<line x1="'+pad+'" y1="'+Y(1)+'" x2="'+(W-pad)+'" y2="'+Y(1)+'" stroke="currentColor" opacity=".25" stroke-dasharray="3 3"/>'+
+      '<line x1="'+X(0)+'" y1="'+Y(1)+'" x2="'+X(0)+'" y2="'+Y(0)+'" stroke="currentColor" opacity=".25" stroke-dasharray="3 3"/>'+
+      '<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="2.5"/>'+
+      '<circle cx="'+X(z)+'" cy="'+Y(p)+'" r="6" fill="var(--warn)"/>'+
+      '<text x="'+(pad+2)+'" y="'+(Y(1)-4)+'" font-size="11" fill="currentColor">1.0</text>'+
+      '<text x="'+(pad+2)+'" y="'+(Y(0)-4)+'" font-size="11" fill="currentColor">0.0</text>'+
+      '<text x="'+(W-pad)+'" y="'+(H-6)+'" font-size="11" fill="currentColor" text-anchor="end">score (evidence) →</text>';
+    val.textContent=z.toFixed(1);
+    txt.textContent="Score "+z.toFixed(1)+" becomes probability "+(p*100).toFixed(1)+"%. "+(Math.abs(z)<0.5?"Near 0 the model is unsure (about 50%).":z>0?"Positive evidence pushes toward this class.":"Negative evidence pushes away from this class.");
+  }
+  sl.addEventListener("input",function(){draw(parseFloat(sl.value));});
+  draw(0);
+})();
+
+/* precision / recall */
+(function(){
+  var ids=["tp","fp","fn","tn"];
+  function f(x){return isFinite(x)?(x*100).toFixed(1)+"%":"n/a";}
+  function calc(){
+    var v=ids.map(function(i){return Math.max(0,parseFloat(document.getElementById(i).value)||0);});
+    var tp=v[0],fp=v[1],fn=v[2],tn=v[3];
+    var p=tp/(tp+fp),r=tp/(tp+fn),F=2*p*r/(p+r),a=(tp+tn)/(tp+fp+fn+tn);
+    document.getElementById("op").textContent=f(p);document.getElementById("or").textContent=f(r);
+    document.getElementById("of").textContent=f(F);document.getElementById("oa").textContent=f(a);
+  }
+  ids.forEach(function(i){document.getElementById(i).addEventListener("input",calc);});calc();
+})();
+
+/* pipeline stepper */
+(function(){
+  var steps=[
+    ["1. Load","<code>data/loader.py</code> reads one Excel sheet per tenant (everything as text). Only the tenant's own sheet is used."],
+    ["2. Clean","<code>data/split.py</code>: blank labels removed, conflicting duplicates dropped, exact duplicates removed, and classes with under 20 examples dropped <i>per target</i>. A report records every drop."],
+    ["3. Split","70% train / 15% validation / 15% test, stratified (each class keeps its share) when possible, with seed 42."],
+    ["4. Tune","For each C in [0.1, 1, 10]: fit on train, score macro F1 on validation. Keep the best (ties go to the smaller C)."],
+    ["5. Final fit","Refit with the best C on train + validation together, because more data helps and the settings are now fixed."],
+    ["6. Test once","<code>training/evaluate.py</code> scores the untouched test set: accuracy + Wilson range, macro/weighted F1, per-class scores, confusion matrix, baseline, confidence coverage."],
+    ["7. Gate","<code>training/gate.py</code> applies the rules. Pass or fail, with reasons."],
+    ["8. Save","<code>registry/store.py</code> writes a versioned folder. Only on a pass: the model file with SHA-256 and the move of <code>current.json</code>."]
+  ];
+  var b=document.getElementById("stbtns"),body=document.getElementById("stbody");
+  function pick(i){body.innerHTML="<b>"+steps[i][0]+"</b><p>"+steps[i][1]+"</p>";b.querySelectorAll("button").forEach(function(x,j){x.classList.toggle("on",i===j);});}
+  steps.forEach(function(s,i){var x=document.createElement("button");x.type="button";x.className="ghost";x.textContent=s[0];x.addEventListener("click",function(){pick(i);});b.appendChild(x);});
+  pick(0);
+})();
+
+/* glossary */
+(function(){
+  var G=[
+["Accuracy","Share of predictions that are correct. Misleading when one class dominates."],
+["alpha","scikit-learn 1.10 name for regularisation strength; we pass 1/C."],
+["API","A set of URLs another program (here, our web page) can call."],
+["Baseline","What a trivial strategy scores, e.g. always guessing the biggest class. A model must beat it."],
+["Batch","A small group of examples used for one weight update."],
+["Bias (model)","Error from a model that is too simple to capture the pattern."],
+["Bias (data)","Training data that does not represent reality, so the model learns the skew."],
+["Bag of words","Represent text as word counts, ignoring order."],
+["C","Inverse regularisation strength. Small C = simpler model."],
+["Cache","Keeping loaded models in memory so they are not re-read from disk each request."],
+["Category / Priority / Group","The three things we predict for each ticket."],
+["Class","One possible answer for a target, e.g. Billing."],
+["class_weight=balanced","Mistakes on rare classes cost more, so the model does not ignore them."],
+["Classification","Predicting a label from a fixed list (as opposed to regression: predicting a number)."],
+["Confidence","The model's highest class probability. Not a guarantee of being right."],
+["Confusion matrix","Grid of true class vs predicted class. Shows which classes get mixed up."],
+["Convergence","The optimiser has stopped improving the loss."],
+["Coverage","Share of tickets the model is at least a given confidence on."],
+["Cross-validation","Repeating train/test on different slices. We use a single split instead."],
+["CSP","Content-Security-Policy header: limits what the page may load. Ours: default-src 'self'."],
+["DataFrame","pandas table in memory."],
+["Data leakage","Test information sneaking into training, which inflates scores."],
+["Dependency","A package your code needs."],
+["Docker","Runs software in an isolated container. We used it for a throwaway PostgreSQL."],
+["Early stopping","Stop training when the validation score stops improving."],
+["Embedding","A learned vector of numbers that represents the meaning of text. A possible later challenger."],
+["Epoch","One full pass over all training data."],
+["Evaluation","Measuring a model on data it did not train on."],
+["F1","Balance of precision and recall: 2PR / (P + R)."],
+["Feature","An input the model learns from; here, the ticket text turned into numbers."],
+["FastAPI","Python web framework that turns functions into API routes."],
+["Fixture (pytest)","Reusable test setup handed to tests."],
+["Fit","Train. <code>model.fit(X, y)</code> learns from data."],
+["Gate","Rules a model must pass before it is made available."],
+["Gradient descent","Repeatedly nudging weights to reduce the loss."],
+["Hash (SHA-256)","A fingerprint of a file. Different file, different hash."],
+["Hyperparameter","A setting you choose before training (C, ngram_range). Not learned."],
+["Imbalanced data","Some classes have far more examples than others."],
+["Inference","Using a trained model to predict on new data."],
+["joblib","Library that saves and loads trained models."],
+["Label","The correct answer for an example."],
+["lbfgs","The optimiser our logistic regression uses. Runs up to max_iter iterations."],
+["Learning rate","Size of each weight nudge in gradient descent."],
+["Logistic regression","Linear classifier: sums word weights, converts to probabilities with sigmoid/softmax."],
+["Logit / score","The raw sum before turning into a probability."],
+["Loss","A number measuring how wrong the model is."],
+["Macro F1","Average F1 over classes, each counting equally."],
+["Masking","Replacing personal data with placeholders."],
+["max_iter","Maximum optimiser iterations."],
+["min_df","Ignore words in fewer than this many tickets."],
+["Model registry","Versioned folders holding trained models and their reports."],
+["Multi-tenant","One system serving many customers with their data kept separate."],
+["n-gram","A run of n consecutive words. (1,2) = single words and pairs."],
+["Noise (label)","Wrong labels in the data."],
+["Overfitting","Memorising training data; poor on new data."],
+["pandas","Python tables library."],
+["Parameter","A value the model learns (word weights)."],
+["Pipeline","scikit-learn object chaining steps (TF-IDF then classifier) as one."],
+["Precision","When it says X, how often it is right."],
+["pydantic","Validates the shape of data against a declared model."],
+["pytest","Python test runner."],
+["Recall","Of all real X, how many it found."],
+["Regularisation","Penalty on big weights that favours simpler models."],
+["Regression","Predicting a number rather than a label."],
+["scikit-learn","Python machine-learning library."],
+["Seed","Number that fixes randomness so results repeat."],
+["Sigmoid","Function squashing any number into 0 to 1."],
+["Softmax","Multi-class version: probabilities across classes sum to 1."],
+["SGD","Stochastic gradient descent: trains in batches over epochs."],
+["Stratified split","A split that keeps each class's share the same in every part."],
+["Support","Number of test examples in a class."],
+["Synthetic data","Invented data generated by code."],
+["Taxonomy","A tenant's full list of labels."],
+["Tenant","One customer organisation."],
+["Test set","Data used once at the end for an honest score."],
+["TF-IDF","Word weighting: frequent in this ticket, rare across tickets = high."],
+["TOML","Simple settings file format."],
+["Train set","Data the model learns from."],
+["Underfitting","Model too simple; poor everywhere."],
+["uvicorn","Server that runs the FastAPI app."],
+["Validation set","Data used to choose settings, not for the final score."],
+["venv","Virtual environment: private package folder for one project."],
+["Wilson interval","Range showing how uncertain an accuracy is given the number of test rows."]
+  ];
+  var tb=document.querySelector("#gl tbody"),q=document.getElementById("gq");
+  function render(){
+    var s=q.value.trim().toLowerCase();tb.innerHTML="";
+    G.filter(function(g){return !s||g[0].toLowerCase().indexOf(s)>=0||g[1].toLowerCase().indexOf(s)>=0;}).forEach(function(g){
+      var r=tb.insertRow(),a=r.insertCell(),b=r.insertCell();a.innerHTML="<b></b>";a.firstChild.textContent=g[0];a.style.whiteSpace="nowrap";b.innerHTML=g[1];
+    });
+  }
+  q.addEventListener("input",render);render();
+})();
+</script>
+</body>
+</html>

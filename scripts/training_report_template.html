@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training report</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb;
+  --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --good: #0ca30c; --critical: #d03b3b; --good-text: #006300;
+  --q1: #cde2fb; --q2: #9ec5f4; --q3: #6da7ec; --q4: #3987e5; --q5: #256abf; --q6: #184f95; --q7: #0d366b;
+  --t1: #0b0b0b; --t2: #0b0b0b; --t3: #0b0b0b; --t4: #0b0b0b; --t5: #ffffff; --t6: #ffffff; --t7: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19;
+    --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --good-text: #0ca30c;
+    --q1: #0d366b; --q2: #184f95; --q3: #256abf; --q4: #3987e5; --q5: #6da7ec; --q6: #9ec5f4; --q7: #cde2fb;
+    --t1: #ffffff; --t2: #ffffff; --t3: #ffffff; --t4: #0b0b0b; --t5: #0b0b0b; --t6: #0b0b0b; --t7: #0b0b0b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19;
+  --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --good-text: #0ca30c;
+  --q1: #0d366b; --q2: #184f95; --q3: #256abf; --q4: #3987e5; --q5: #6da7ec; --q6: #9ec5f4; --q7: #cde2fb;
+  --t1: #ffffff; --t2: #ffffff; --t3: #ffffff; --t4: #0b0b0b; --t5: #0b0b0b; --t6: #0b0b0b; --t7: #0b0b0b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px)); }
+h1 { font-size: 28px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+.sub { color: var(--ink-2); margin: 0 0 16px; max-width: 70ch; }
+.banner { border: 1px solid var(--border); border-left: 4px solid var(--s2); background: var(--surface); padding: 10px 14px; border-radius: 8px; margin: 16px 0 24px; max-width: 80ch; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 0 0 20px; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.good { color: var(--good-text); } .bad { color: var(--critical); } .muted { color: var(--ink-3); }
+.row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 8px 0 12px; }
+.row label { color: var(--ink-2); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-2); font-size: 13px; margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
+svg text.val { fill: var(--ink); } svg text.mute { fill: var(--ink-3); }
+svg text.cell { font-weight: 600; }
+.panel-title { font-weight: 600; margin: 14px 0 2px; }
+details { margin-top: 10px; } summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.why { white-space: normal; min-width: 220px; color: var(--ink-2); }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.18); max-width: 300px; }
+#tip div:first-child { font-weight: 600; margin-bottom: 2px; }
+.note { color: var(--ink-3); font-size: 12px; margin-top: 6px; max-width: 80ch; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Training report</h1>
+  <p class="sub">What each per-tenant model scored on tickets it never saw during training, and whether it passed the quality gate.</p>
+  <div class="banner" id="banner" hidden><b>Synthetic data.</b> Every tenant here is invented, with text built from templates. These scores show that the pipeline works. They are not accuracy on real tickets.</div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <h2>1. Did each model beat guessing?</h2>
+    <p class="sub">Bar: macro F1 on the test set (average over classes, so rare classes count). Grey tick: what always guessing the most common class scores. A model must clear the tick by the gate's margin, and meet the other gate rules.</p>
+    <div id="overview"></div>
+    <details><summary>Table view: every run</summary><div class="scroll" id="results-table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>2. Look inside one model</h2>
+    <div class="row">
+      <label>Tenant <select id="sel-tenant"></select></label>
+      <label>Target <select id="sel-target"></select></label>
+    </div>
+    <p class="muted" id="sel-status"></p>
+
+    <div class="panel-title">Confusion matrix</div>
+    <p class="note">Rows: the true label. Columns: what the model predicted. Darker means a bigger share of that true label. The diagonal is correct.</p>
+    <div id="confusion"></div>
+
+    <div class="panel-title">Per-class scores</div>
+    <div class="legend" id="class-legend"></div>
+    <div id="perclass"></div>
+    <details><summary>Table view: per-class scores</summary><div class="scroll" id="class-table"></div></details>
+
+    <div class="panel-title">Confidence: how many tickets get a suggestion, and how good it is</div>
+    <p class="note">Only predictions at or above the threshold on the left are shown. A higher threshold means fewer suggestions that are usually more accurate.</p>
+    <div id="confidence"></div>
+
+    <div class="panel-title">Choosing the regularisation strength</div>
+    <p class="note">Validation macro F1 for each strength tried (C). Smaller C is stronger regularisation, a simpler model.</p>
+    <div id="tuning"></div>
+  </section>
+
+  <section class="card">
+    <h2>3. What happens when labels are wrong?</h2>
+    <p class="sub">The same clean tenant retrained with more wrong labels. The gate should reject the model once it gets too noisy.</p>
+    <div id="noise"></div>
+    <details><summary>Table view: noise sweep</summary><div class="scroll" id="noise-table"></div></details>
+  </section>
+
+  <p class="note">Not shown: how the models do on real tickets, and any comparison with other model types. Charts are built from the saved metrics.json files of the latest run per tenant and target.</p>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const RUNS = DATA.runs;
+const TARGETS = ["category", "priority", "group"];
+const TARGET_COLOR = { category: "var(--s1)", priority: "var(--s2)", group: "var(--s3)" };
+const ORDER = ["synth-clean-large", "synth-small", "synth-random-labels", "synth-imbalanced",
+               "synth-other-taxonomy", "synth-missing-labels"];
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const $ = (id) => document.getElementById(id);
+const pct = (v) => (v === null || v === undefined || v === "" ? "–" : Number(v).toFixed(2));
+const STATUS = { passed: ["✓", "good", "passed"], failed: ["✕", "bad", "failed"], skipped: ["–", "muted", "skipped"] };
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "style") Object.entries(v).forEach(([p, val]) => e.style.setProperty(p, val)); else e.setAttribute(k, v);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function text(parent, x, y, str, opts) {
+  const o = opts || {};
+  const t = el("text", { x, y, "text-anchor": o.anchor || "start", class: o.cls || "" }, parent);
+  if (o.rotate) t.setAttribute("transform", `rotate(${o.rotate} ${x} ${y})`);
+  t.textContent = str;
+  return t;
+}
+function svgRoot(container, w, h, label) {
+  container.replaceChildren();
+  return el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }, container);
+}
+function width(container) { return Math.max(300, Math.floor(container.clientWidth || 600)); }
+function short(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+function display(tenant) {  // short row label; the tooltip and the table keep the full name
+  const noise = tenant.match(/__noise(\d+)$/);
+  return noise ? `noise ${noise[1]}%` : tenant.replace(/^synth-/, "");
+}
+const TICKS = (w) => (w < 420 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]);
+function showTip(evt, lines) {
+  tip.replaceChildren(...lines.map((l) => { const d = document.createElement("div"); d.textContent = l; return d; }));
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = evt.clientX + 14, y = evt.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = evt.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = evt.clientY - r.height - 14;
+  tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+}
+function hover(node, linesFn) {
+  node.addEventListener("mousemove", (e) => showTip(e, linesFn()));
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {  // square at the baseline (left), rounded at the data end (right)
+  if (w <= 0) return "";
+  const rr = Math.min(r, w, h / 2);
+  return `M${x},${y} H${x + w - rr} a${rr},${rr} 0 0 1 ${rr},${rr} V${y + h - rr} a${rr},${rr} 0 0 1 ${-rr},${rr} H${x} Z`;
+}
+function tableView(container, headers, rows) {
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  headers.forEach((h, i) => { const th = document.createElement("th"); th.textContent = h; if (i > 0) th.className = "num"; head.appendChild(th); });
+  const body = table.createTBody();
+  rows.forEach((r) => { const tr = body.insertRow(); r.forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i > 0) td.className = "num"; }); });
+  container.replaceChildren(table);
+}
+const tenants = [...new Set(RUNS.map((r) => r.tenant))].sort((a, b) => {
+  const ia = ORDER.indexOf(a) < 0 ? 99 : ORDER.indexOf(a), ib = ORDER.indexOf(b) < 0 ? 99 : ORDER.indexOf(b);
+  return ia - ib || a.localeCompare(b);
+});
+const runOf = (tenant, target) => RUNS.find((r) => r.tenant === tenant && r.target === target);
+
+function renderTiles() {
+  const counts = { passed: 0, failed: 0, skipped: 0 };
+  RUNS.forEach((r) => counts[r.status]++);
+  const tiles = $("tiles"); tiles.replaceChildren();
+  [["Models trained or attempted", RUNS.length, "", ""], ["Passed the gate", counts.passed, "good", "✓ "],
+   ["Failed the gate", counts.failed, "bad", "✕ "], ["Skipped (too little usable data)", counts.skipped, "muted", "– "]]
+    .forEach(([label, value, cls, icon]) => {
+      const d = document.createElement("div"); d.className = "tile";
+      const l = document.createElement("div"); l.className = "label"; l.textContent = label;
+      const v = document.createElement("div"); v.className = "value " + cls; v.textContent = icon + value;
+      d.append(l, v); tiles.appendChild(d);
+    });
+  $("banner").hidden = !RUNS.some((r) => r.is_synthetic);
+}
+
+function renderOverview() {
+  const box = $("overview"); box.replaceChildren();
+  const w = width(box), labelW = Math.min(150, w * 0.36), statusW = w < 420 ? 62 : 70, rowH = 26, barH = 14;
+  const x0 = labelW, x1 = w - statusW - 40, sx = (v) => x0 + v * (x1 - x0);
+  TARGETS.forEach((target) => {
+    const title = document.createElement("div"); title.className = "panel-title"; title.textContent = target.charAt(0).toUpperCase() + target.slice(1); box.appendChild(title);
+    const holder = document.createElement("div"); box.appendChild(holder);
+    const h = tenants.length * rowH + 26;
+    const svg = svgRoot(holder, w, h, `Test macro F1 per tenant for ${target}`);
+    TICKS(w).forEach((t) => {
+      el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: h - 22, style: { stroke: "var(--grid)", "stroke-width": 1 } }, svg);
+      text(svg, sx(t), h - 6, t.toFixed(2).replace(/0$/, ""), { anchor: "middle", cls: "mute" });
+    });
+    tenants.forEach((tenant, i) => {
+      const run = runOf(tenant, target), y = i * rowH + (rowH - barH) / 2;
+      text(svg, labelW - 8, y + barH - 3, short(display(tenant), Math.floor(labelW / 6.2)), { anchor: "end" });
+      if (!run) return;
+      const [icon, cls, word] = STATUS[run.status];
+      const m = run.metrics;
+      const g = el("g", {}, svg);
+      if (m) {
+        el("path", { d: barPath(x0, y, sx(m.macro_f1) - x0, barH, 4), style: { fill: "var(--s1)" } }, g);
+        el("rect", { x: sx(m.baseline_macro_f1) - 1, y: y - 3, width: 2, height: barH + 6, style: { fill: "var(--ink-3)" } }, g);
+        text(g, sx(m.macro_f1) + 6, y + barH - 3, pct(m.macro_f1), { cls: "val" });
+      } else {
+        text(g, x0 + 6, y + barH - 3, "no model trained", { cls: "mute" });
+      }
+      const st = text(svg, w - 4, y + barH - 3, `${icon} ${word}`, { anchor: "end" });
+      st.style.fill = cls === "good" ? "var(--good-text)" : cls === "bad" ? "var(--critical)" : "var(--ink-3)";
+      const hit = el("rect", { x: 0, y: i * rowH, width: w, height: rowH, style: { fill: "transparent" } }, g);
+      hover(hit, () => {
+        const lines = [`${tenant} · ${target}`, `Status: ${word}`];
+        if (m) lines.push(`Macro F1 ${pct(m.macro_f1)} (guessing: ${pct(m.baseline_macro_f1)})`,
+          `Accuracy ${pct(m.accuracy)} (95%: ${pct(m.accuracy_ci95[0])} to ${pct(m.accuracy_ci95[1])})`,
+          `Weighted F1 ${pct(m.weighted_f1)} · ${m.n_test} test tickets`);
+        run.reasons.slice(0, 3).forEach((r) => lines.push("Why: " + r));
+        return lines;
+      });
+    });
+  });
+  tableView($("results-table"),
+    ["Tenant · target", "Status", "Rows fit", "Rows test", "Accuracy", "Baseline acc.", "Macro F1", "Baseline macro F1", "Weighted F1", "Best C", "Why not passed"],
+    RUNS.map((r) => { const m = r.metrics || {}; return [`${r.tenant} · ${r.target}`, r.status, r.rows.train + r.rows.validation, r.rows.test,
+      pct(m.accuracy), pct(m.baseline_accuracy), pct(m.macro_f1), pct(m.baseline_macro_f1), pct(m.weighted_f1), r.best_c ?? "–", r.reasons.join("; ")]; }));
+}
+
+function renderConfusion(run) {
+  const box = $("confusion");
+  if (!run || !run.metrics) { box.textContent = "No test results for this run."; return; }
+  const { labels, matrix } = run.metrics.confusion_matrix, n = labels.length;
+  const w = width(box), leftW = Math.min(130, w * 0.3), top = 80;
+  const cell = Math.max(30, Math.min(64, (w - leftW - 10) / n)), h = top + n * cell + 6;
+  const svg = svgRoot(box, Math.max(w, leftW + n * cell + 10), h, `Confusion matrix for ${run.tenant} ${run.target}`);
+  text(svg, leftW, 12, "Predicted →", { cls: "mute" });
+  labels.forEach((lab, j) => text(svg, leftW + j * cell + cell / 2, top - 8, short(lab, 16), { rotate: -35 }));
+  matrix.forEach((row, i) => {
+    const total = row.reduce((a, b) => a + b, 0) || 1;
+    text(svg, leftW - 8, top + i * cell + cell / 2 + 4, short(labels[i], 18), { anchor: "end" });
+    row.forEach((count, j) => {
+      const share = count / total, step = Math.min(7, Math.floor(share * 7) + 1);
+      const x = leftW + j * cell, y = top + i * cell;
+      const g = el("g", {}, svg);
+      el("rect", { x: x + 1, y: y + 1, width: cell - 2, height: cell - 2, rx: 4, style: { fill: `var(--q${step})` } }, g);
+      if (count > 0) { const t = text(g, x + cell / 2, y + cell / 2 + 4, String(count), { anchor: "middle", cls: "cell" }); t.style.fill = `var(--t${step})`; }
+      hover(g, () => [`Actual: ${labels[i]}`, `Predicted: ${labels[j]}`, `${count} tickets (${Math.round(share * 100)}% of ${labels[i]})`]);
+    });
+  });
+  text(svg, 0, top + 4, "Actual ↓", { cls: "mute" });
+}
+
+function renderPerClass(run) {
+  const box = $("perclass"), legend = $("class-legend"); legend.replaceChildren();
+  if (!run || !run.metrics) { box.textContent = "No test results for this run."; $("class-table").replaceChildren(); return; }
+  [["Precision", "var(--s1)"], ["Recall", "var(--s2)"], ["F1", "var(--s3)"]].forEach(([name, color]) => {
+    const s = document.createElement("span"); const i = document.createElement("i"); i.style.background = color;
+    s.append(i, name); legend.appendChild(s);
+  });
+  const cls = run.metrics.per_class, w = width(box), labelW = Math.min(140, w * 0.3), rowH = 54, bar = 12, gap = 3;
+  const x0 = labelW, x1 = w - 70, sx = (v) => x0 + v * (x1 - x0), h = cls.length * rowH + 24;
+  const svg = svgRoot(box, w, h, `Per-class precision, recall and F1 for ${run.tenant} ${run.target}`);
+  TICKS(w).forEach((t) => {
+    el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: h - 20, style: { stroke: "var(--grid)", "stroke-width": 1 } }, svg);
+    text(svg, sx(t), h - 6, t.toFixed(2).replace(/0$/, ""), { anchor: "middle", cls: "mute" });
+  });
+  cls.forEach((c, i) => {
+    const y = i * rowH + 6, g = el("g", {}, svg);
+    text(g, labelW - 8, y + 24, short(c.class, 20), { anchor: "end" });
+    [[c.precision, "var(--s1)"], [c.recall, "var(--s2)"], [c.f1, "var(--s3)"]].forEach(([v, color], k) => {
+      el("path", { d: barPath(x0, y + k * (bar + gap), sx(v) - x0, bar, 4), style: { fill: color } }, g);
+    });
+    text(g, sx(c.f1) + 6, y + 2 * (bar + gap) + bar - 2, pct(c.f1), { cls: "val" });
+    text(g, w - 4, y + 24, `n=${c.support}`, { anchor: "end", cls: "mute" });
+    const hit = el("rect", { x: 0, y: i * rowH, width: w, height: rowH, style: { fill: "transparent" } }, g);
+    hover(hit, () => [c.class, `Precision ${pct(c.precision)}`, `Recall ${pct(c.recall)}`, `F1 ${pct(c.f1)}`, `${c.support} test tickets`]);
+  });
+  tableView($("class-table"), ["Class", "Precision", "Recall", "F1", "Test tickets"],
+    cls.map((c) => [c.class, pct(c.precision), pct(c.recall), pct(c.f1), c.support]));
+}
+
+function lineChart(box, o) {
+  const w = width(box), h = o.height || 230, m = { l: 40, r: w < 520 ? 70 : 120, t: 12, b: 34 };
+  const svg = svgRoot(box, w, h, o.label);
+  const xs = o.xs, sx = o.mode === "index" ? (x) => m.l + (xs.indexOf(x) / Math.max(1, xs.length - 1)) * (w - m.l - m.r)
+    : (x) => m.l + ((x - o.xmin) / (o.xmax - o.xmin)) * (w - m.l - m.r);
+  const values = o.series.flatMap((s) => s.points.map((p) => p.y)).filter((v) => v !== null && v !== undefined);
+  if (o.reference) values.push(o.reference.y);
+  const ymin = Math.min(...values) >= 0.7 ? 0.6 : 0, step = ymin ? 0.1 : 0.25;  // axis starts higher only when every value is high
+  const sy = (v) => h - m.b - ((v - ymin) / (1 - ymin)) * (h - m.t - m.b);
+  for (let t = ymin; t <= 1.0001; t += step) {
+    el("line", { x1: m.l, x2: w - m.r, y1: sy(t), y2: sy(t), style: { stroke: "var(--grid)", "stroke-width": 1 } }, svg);
+    text(svg, m.l - 6, sy(t) + 4, t.toFixed(2).replace(/0$/, ""), { anchor: "end", cls: "mute" });
+  }
+  el("line", { x1: m.l, x2: w - m.r, y1: sy(ymin), y2: sy(ymin), style: { stroke: "var(--axis)", "stroke-width": 1 } }, svg);
+  xs.forEach((x) => text(svg, sx(x), h - 14, o.xfmt(x), { anchor: "middle", cls: "mute" }));
+  text(svg, (m.l + w - m.r) / 2, h - 1, o.xtitle, { anchor: "middle", cls: "mute" });
+  if (o.reference) {
+    el("line", { x1: m.l, x2: w - m.r, y1: sy(o.reference.y), y2: sy(o.reference.y), style: { stroke: "var(--ink-3)", "stroke-width": 1 } }, svg);
+    text(svg, w - m.r + 8, sy(o.reference.y) + 4, o.reference.label, { cls: "mute" });
+  }
+  const cross = el("line", { y1: m.t, y2: h - m.b, style: { stroke: "var(--ink-3)", "stroke-width": 1, display: "none" } }, svg);
+  // Direct end labels only when they do not collide; otherwise the legend and tooltip carry identity.
+  const ends = o.series.map((s) => s.points.filter((p) => p.y !== null && p.y !== undefined).slice(-1)[0])
+    .filter(Boolean).map((p) => sy(p.y)).sort((a, b) => a - b);
+  const labelEnds = ends.every((y, i) => i === 0 || y - ends[i - 1] >= 16);
+  o.series.forEach((s) => {
+    const pts = s.points.filter((p) => p.y !== null && p.y !== undefined);
+    if (pts.length > 1) el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${sx(p.x)},${sy(p.y)}`).join(" "),
+      fill: "none", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", style: { stroke: s.color } }, svg);
+    pts.forEach((p) => el("circle", { cx: sx(p.x), cy: sy(p.y), r: 4, "stroke-width": 2, style: { fill: s.color, stroke: "var(--surface)" } }, svg));
+    const last = pts[pts.length - 1];
+    if (last && labelEnds) text(svg, sx(last.x) + 10, sy(last.y) + 4, s.name, { cls: "val" });
+  });
+  const band = (w - m.l - m.r) / Math.max(1, xs.length - 1);
+  xs.forEach((x) => {
+    const r = el("rect", { x: sx(x) - Math.max(18, band / 2), y: m.t, width: Math.max(36, band), height: h - m.t - m.b, style: { fill: "transparent" } }, svg);
+    r.addEventListener("mousemove", (e) => {
+      cross.setAttribute("x1", sx(x)); cross.setAttribute("x2", sx(x)); cross.style.display = "";
+      showTip(e, [`${o.xtitle}: ${o.xfmt(x)}`, ...o.series.map((s) => { const p = s.points.find((q) => q.x === x); return `${s.name}: ${p && p.y !== null && p.y !== undefined ? pct(p.y) : "–"}`; })]);
+    });
+    r.addEventListener("mouseleave", () => { tip.hidden = true; cross.style.display = "none"; });
+  });
+  const legend = document.createElement("div"); legend.className = "legend";
+  o.series.forEach((s) => { const sp = document.createElement("span"), i = document.createElement("i"); i.style.background = s.color; sp.append(i, s.name); legend.appendChild(sp); });
+  box.insertBefore(legend, svg);
+}
+
+function renderConfidence(run) {
+  const box = $("confidence");
+  if (!run || !run.metrics) { box.textContent = "No test results for this run."; return; }
+  const m = run.metrics, rows = [{ threshold: 0, coverage: 1, accuracy: m.accuracy }, ...m.at_confidence];
+  lineChart(box, { label: `Coverage and accuracy by confidence threshold for ${run.tenant} ${run.target}`,
+    xs: rows.map((r) => r.threshold), mode: "linear", xmin: 0, xmax: 1, xfmt: (x) => (x === 0 ? "all" : x.toFixed(1)),
+    xtitle: "Confidence threshold",
+    series: [{ name: "Accuracy", color: "var(--s1)", points: rows.map((r) => ({ x: r.threshold, y: r.accuracy })) },
+             { name: "Coverage", color: "var(--s2)", points: rows.map((r) => ({ x: r.threshold, y: r.coverage })) }] });
+}
+
+function renderTuning(tenant) {
+  const box = $("tuning"), series = [];
+  TARGETS.forEach((target) => {
+    const run = runOf(tenant, target);
+    if (run && Object.keys(run.c_scores).length) series.push({ name: target, color: TARGET_COLOR[target],
+      points: Object.entries(run.c_scores).map(([c, v]) => ({ x: Number(c), y: v })).sort((a, b) => a.x - b.x) });
+  });
+  if (!series.length) { box.textContent = "This tenant was not tuned (too little data)."; return; }
+  const xs = series[0].points.map((p) => p.x);
+  lineChart(box, { label: `Validation macro F1 by regularisation strength for ${tenant}`, xs, mode: "index", xfmt: (x) => `C=${x}`,
+    xtitle: "Regularisation strength (smaller C = stronger)", series });
+}
+
+function renderNoise() {
+  const box = $("noise"), base = "synth-clean-large";
+  const levels = [5, 10, 20, 40];
+  const name = (lvl) => (lvl === 5 ? base : `${base}__noise${lvl}`);
+  const series = TARGETS.map((t) => ({ name: t, color: TARGET_COLOR[t], points: levels.map((lvl) => {
+    const r = runOf(name(lvl), t); return { x: lvl, y: r && r.metrics ? r.metrics.weighted_f1 : null }; }) }));
+  if (!series.some((s) => s.points.some((p) => p.y !== null))) { box.textContent = "No noise-sweep runs found."; return; }
+  box.replaceChildren();
+  lineChart(box, { label: "Weighted F1 as the share of wrong labels grows", xs: levels, mode: "linear", xmin: 0, xmax: 45,
+    xfmt: (x) => x + "%", xtitle: "Wrong labels in the data", series, reference: { y: 0.6, label: "gate: ≥ 0.60" } });
+  tableView($("noise-table"), ["Wrong labels", ...TARGETS.map((t) => t + " weighted F1")],
+    levels.map((lvl, i) => [lvl + "%", ...series.map((s) => pct(s.points[i].y))]));
+}
+
+function fillSelects() {
+  const st = $("sel-tenant"), sg = $("sel-target");
+  tenants.filter((t) => RUNS.some((r) => r.tenant === t && r.metrics)).forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; st.appendChild(o); });
+  TARGETS.forEach((t) => { const o = document.createElement("option"); o.value = o.textContent = t; sg.appendChild(o); });
+  if (tenants.includes("synth-clean-large")) st.value = "synth-clean-large";
+  st.addEventListener("change", renderSelected); sg.addEventListener("change", renderSelected);
+}
+function renderSelected() {
+  const tenant = $("sel-tenant").value, target = $("sel-target").value, run = runOf(tenant, target);
+  const [icon, , word] = run ? STATUS[run.status] : ["", "", "no run"];
+  $("sel-status").textContent = run ? `${icon} ${word}${run.reasons.length ? ": " + run.reasons[0] : ""} · ${run.rows.train + run.rows.validation} rows to fit, ${run.rows.test} to test` : "No run for this tenant and target.";
+  renderConfusion(run); renderPerClass(run); renderConfidence(run); renderTuning(tenant);
+}
+function renderAll() { renderTiles(); renderOverview(); renderSelected(); renderNoise(); }
+fillSelects(); renderAll();
+let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(renderAll, 150); });
+</script>
+</body>
+</html>
