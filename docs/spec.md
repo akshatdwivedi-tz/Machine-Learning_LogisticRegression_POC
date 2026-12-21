@@ -564,6 +564,17 @@ Conflicting texts are dropped. Classes under 20 examples are dropped per target.
 
 ### 19.2 Results and limits observed on synthetic data
 - All automatic expectations in the manifest matched (17 of 17). Imbalanced category was a manual check.
-- **Gate weakness:** `synth-imbalanced` group passed with macro F1 0.35. Weighted F1 is dominated by the largest class and the large-class recall rule ignores classes with 10 or fewer test rows. Proposal (not applied): add an absolute minimum macro F1 rule. **[OPEN]**
+- **Gate weakness (found, then fixed in 19.3):** `synth-imbalanced` group passed although its accuracy (0.58) was below always answering the biggest class (0.77). Weighted F1 is dominated by the largest class and the large-class recall rule ignores classes with 10 or fewer test rows.
 - **Robustness check is not informative on template text:** typo, misleading and counterfactual variants score 0.85 to 1.00 because they reuse the same templates the model learned. It proves the machinery works, not that a model is robust.
 - scikit-learn 1.10 deprecates `C`; the code passes `alpha = 1 / C`.
+
+### 19.3 Changes after test-set evaluation (2026-12-21, placeholders pending approval)
+Found by scoring the live models on rebuilt test sets and by trying oddly worded tickets:
+- **Wider invented data (v2):** about 14 sentences per category instead of 5, everyday words ("bug", "error", "asap"), short tickets, typos and urgency tags in titles. The first version taught the model template phrases, not the categories.
+- **Two new gate rules:** accuracy must beat "always answer the biggest class" by at least 0.02 (`min_accuracy_over_baseline`), and macro F1 must be at least 0.50 (`min_macro_f1`). A test in `tests/unit/test_training.py` covers each.
+- **Calibration for priority only** (`calibrate_targets = ["priority"]`): priority was right 85% of the time but only 1% of answers reached 50% confidence. After calibration 96% do, and 86% of those are right. Calibrating category and group lowered macro F1 on imbalanced data, so it is a per-target setting.
+- **Wider C grid** `[0.1, 1, 10, 100, 1000]`. It changed no test score.
+- **Not adopted after comparison on identical splits** (chosen on validation, not test): removing English stop words (validation macro F1 0.753 against 0.758) and ignoring words found in over 30% of tickets (no gain).
+- **`--withdraw-failed`** (`train_from_excel.py`): removes `current.json` for a target whose new run failed, so an older model that no longer passes stops answering. Versions stay on disk. Default behaviour is unchanged.
+- **Evaluation tools:** `scripts/evaluate_test_set.py` re-scores the live models on rebuilt test sets and reports stale models; `scripts/make_test_set_report.py` builds `data/test_set_report.html`.
+- **Still open:** wrong category on some oddly worded or vague tickets, and retraining can worsen individual tickets. Needs real tickets or embeddings.

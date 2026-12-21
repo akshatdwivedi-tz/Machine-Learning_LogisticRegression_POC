@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
@@ -20,6 +21,19 @@ def build_pipeline(cfg: TrainingConfig, c: float) -> Pipeline:
         ("clf", LogisticRegression(alpha=1.0 / c, class_weight=None if cfg.class_weight == "none" else "balanced",
                                    max_iter=2000)),
     ])
+
+
+def build_final_model(cfg: TrainingConfig, c: float, target: str) -> Pipeline | CalibratedClassifierCV:
+    """The model that is fitted for real. Targets in `cfg.calibrate_targets` get calibrated probabilities.
+
+    Calibration re-scales the percentages so "70%" means right about 70 times in 100. It is used where the
+    raw percentages are far too low (priority). It is NOT used for every target: on imbalanced data it can
+    undo the balanced class weights and hurt rare classes. It fits 5 internal copies, so it is slower.
+    """
+    base = build_pipeline(cfg, c)
+    if target in cfg.calibrate_targets:
+        return CalibratedClassifierCV(base, method="sigmoid", cv=5)
+    return base
 
 
 def tune_c(cfg: TrainingConfig, train: pd.DataFrame, val: pd.DataFrame, target: str) -> tuple[float, dict[float, float]]:

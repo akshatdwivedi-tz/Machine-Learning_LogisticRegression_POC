@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test-set results</title>
+<style>
+:root{
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e; --ink-3:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+  --s1:#2a78d6; --s2:#eb6834; --critical:#d03b3b;
+  --q1:#cde2fb; --q2:#9ec5f4; --q3:#6da7ec; --q4:#3987e5; --q5:#256abf; --q6:#184f95; --q7:#0d366b;
+  --t1:#0b0b0b; --t2:#0b0b0b; --t3:#0b0b0b; --t4:#0b0b0b; --t5:#ffffff; --t6:#ffffff; --t7:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --s1:#3987e5; --s2:#d95926;
+    --q1:#0d366b; --q2:#184f95; --q3:#256abf; --q4:#3987e5; --q5:#6da7ec; --q6:#9ec5f4; --q7:#cde2fb;
+    --t1:#ffffff; --t2:#ffffff; --t3:#ffffff; --t4:#0b0b0b; --t5:#0b0b0b; --t6:#0b0b0b; --t7:#0b0b0b;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+  --s1:#3987e5; --s2:#d95926;
+  --q1:#0d366b; --q2:#184f95; --q3:#256abf; --q4:#3987e5; --q5:#6da7ec; --q6:#9ec5f4; --q7:#cde2fb;
+  --t1:#ffffff; --t2:#ffffff; --t3:#ffffff; --t4:#0b0b0b; --t5:#0b0b0b; --t6:#0b0b0b; --t7:#0b0b0b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:24px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+main{max-width:1000px;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 4px;text-wrap:balance}
+h2{font-size:1.15rem;margin:34px 0 4px;text-wrap:balance}
+p{margin:6px 0}
+.sub,.note{color:var(--ink-2)}
+.note{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink-2);margin:6px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+select{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font:inherit;max-width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0}
+.stat{border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.25rem}.stat span{font-size:12px;color:var(--ink-2)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.matrix{display:grid;gap:2px;font-size:12px;align-items:stretch}
+.matrix .h{color:var(--ink-2);padding:3px 4px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+.matrix .rh{justify-content:flex-end;text-align:right}
+.matrix .c{display:flex;align-items:center;justify-content:center;min-height:30px;border-radius:4px;font-weight:600}
+.grid-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.mini h4{margin:0 0 2px;font-size:13px}.mini p{font-size:12px;color:var(--ink-2);margin:0 0 6px}
+.mini .matrix{font-size:11px}.mini .matrix .c{min-height:24px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+details{margin:12px 0}summary{cursor:pointer;font-weight:600}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--page);font-size:12px;padding:6px 8px;border-radius:6px;max-width:260px;display:none;white-space:pre-line}
+svg text{fill:var(--ink-2);font-size:12px}
+svg .lab{fill:var(--ink)}
+.warn{color:var(--ink);border-left:3px solid var(--critical);padding:4px 10px;margin:8px 0;background:var(--surface)}
+</style>
+</head>
+<body>
+<main>
+<h1>Test-set results</h1>
+<p class="sub">How the live models score on tickets they never trained on. Each tenant has three models: category, priority and group.</p>
+<p class="note">These test sets come from the same generator as the training tickets, so real-world scores will be lower. The tenants are invented.</p>
+<div id="warnings"></div>
+
+<h2>Accuracy against “always guess the biggest class”</h2>
+<p class="sub">A model must beat the orange bar (the always-guess score) to be useful. Rows marked ⚠ score below it.</p>
+<div class="card"><div class="legend" id="leg1"></div><div class="scroll"><div id="ch1"></div></div></div>
+
+<h2>Macro F1 against the same guess</h2>
+<p class="sub">Macro F1 counts every class equally, so it exposes models that ignore rare classes.</p>
+<div class="card"><div class="legend" id="leg2"></div><div class="scroll"><div id="ch2"></div></div></div>
+
+<h2>One model in detail</h2>
+<div class="card">
+  <label for="pick">Tenant and target </label><select id="pick"></select>
+  <div class="stats" id="stats"></div>
+  <div class="two">
+    <div><h2 style="margin-top:0">Confusion matrix</h2><p class="note">Rows are the true class, columns are what the model said. Shading is the share of each true class.</p><div class="scroll" id="bigmx"></div></div>
+    <div><h2 style="margin-top:0">F1 per class</h2><div class="scroll"><div id="ch3"></div></div></div>
+  </div>
+  <h2>Confidence: how many tickets, and how often right</h2>
+  <div class="legend" id="leg4"></div><div class="scroll"><div id="ch4"></div></div>
+</div>
+
+<h2>All confusion matrices</h2>
+<p class="sub">Every scored model. Hover a cell for the exact numbers.</p>
+<div class="grid-all" id="all"></div>
+
+<details class="card"><summary>Models not scored (<span id="ucount"></span>): no live model, or the live model is stale</summary><div class="scroll" id="unscored"></div></details>
+
+<details class="card"><summary>Table view of every number</summary><div class="scroll" id="tbl"></div></details>
+</main>
+<div id="tip"></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const RUNS = DATA.runs;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (v) => (v * 100).toFixed(0) + "%";
+const f2 = (v) => v.toFixed(2);
+const nameOf = (r) => r.tenant + " · " + r.target;
+
+/* tooltip */
+const tip = $("tip");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest ? e.target.closest("[data-tip]") : null;
+  if (!t) { tip.style.display = "none"; return; }
+  tip.textContent = t.getAttribute("data-tip");
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px";
+  tip.style.top = (e.clientY + 14) + "px";
+});
+
+function legend(el, items) {
+  el.innerHTML = items.map((i) => `<span><i style="background:${i.color}"></i>${esc(i.name)}</span>`).join("");
+}
+
+/* bar with the data end rounded, anchored to the left baseline */
+function barPath(x, y, w, h) {
+  const r = Math.min(4, w / 2, h / 2);
+  if (w <= 0) return "";
+  return `M${x} ${y}h${w - r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - r)}z`;
+}
+
+/* horizontal grouped bars. rows: [{label, flag, values:[..], tips:[..]}], series: [{name,color}] */
+function barChart(el, rows, series, opts) {
+  const left = opts.left || 250, right = 56, top = 22, barH = 10, gap = 3;
+  const rowH = series.length * (barH + gap) + 14, W = opts.W || 900, plotW = W - left - right, H = top + rows.length * rowH + 6;
+  const minW = opts.minW === undefined ? 640 : opts.minW;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.aria)}" style="width:100%;height:auto;min-width:${minW}px">`;
+  [0, 0.25, 0.5, 0.75, 1].forEach((t) => {
+    const x = left + t * plotW;
+    s += `<line x1="${x}" y1="${top - 6}" x2="${x}" y2="${H - 4}" stroke="var(--grid)"/><text x="${x}" y="${top - 10}" text-anchor="middle">${t}</text>`;
+  });
+  rows.forEach((r, i) => {
+    const y0 = top + i * rowH;
+    s += `<text class="lab" x="${left - 8}" y="${y0 + rowH / 2 + 1}" text-anchor="end">${r.flag ? "⚠ " : ""}${esc(r.label)}</text>`;
+    series.forEach((se, j) => {
+      const v = r.values[j] == null ? 0 : r.values[j], y = y0 + 4 + j * (barH + gap), w = Math.max(v, 0) * plotW;
+      s += `<path d="${barPath(left, y, w, barH)}" fill="${se.color}" data-tip="${esc(r.tips[j])}"/>`;
+      if (j === 0) s += `<text x="${left + w + 6}" y="${y + 9}">${f2(v)}</text>`;
+    });
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+/* confusion matrix as a CSS grid. compact shortens the labels. */
+function matrixEl(run, compact) {
+  const labels = run.confusion.labels, m = run.confusion.matrix, n = labels.length;
+  const el = document.createElement("div");
+  el.className = "matrix";
+  el.style.gridTemplateColumns = `${compact ? 54 : 110}px repeat(${n}, minmax(${compact ? 22 : 40}px, 1fr))`;
+  const short = (l) => (compact ? l.slice(0, 4) : l.length > 10 ? l.slice(0, 9) + "…" : l);
+  let h = `<div class="h"></div>`;
+  labels.forEach((l) => { h += `<div class="h" title="${esc(l)}">${esc(short(l))}</div>`; });
+  m.forEach((row, i) => {
+    const total = row.reduce((a, b) => a + b, 0);
+    h += `<div class="h rh" title="${esc(labels[i])}">${esc(short(labels[i]))}</div>`;
+    row.forEach((v, j) => {
+      const share = total ? v / total : 0, level = v === 0 ? 1 : Math.min(7, 1 + Math.ceil(share * 6));
+      const ok = i === j ? "correct" : "mistaken";
+      h += `<div class="c" style="background:var(--q${level});color:var(--t${level})" data-tip="True: ${esc(labels[i])}\nPredicted: ${esc(labels[j])}\n${v} of ${total} (${pct(share)}) — ${ok}">${v}</div>`;
+    });
+  });
+  el.innerHTML = h;
+  return el;
+}
+
+/* page-level charts */
+const sorted = RUNS.slice().sort((a, b) => a.tenant.localeCompare(b.tenant) || a.target.localeCompare(b.target));
+legend($("leg1"), [{ name: "Model accuracy", color: "var(--s1)" }, { name: "Always guess the biggest class", color: "var(--s2)" }]);
+barChart($("ch1"), sorted.map((r) => ({
+  label: nameOf(r), flag: r.accuracy < r.baseline_accuracy,
+  values: [r.accuracy, r.baseline_accuracy],
+  tips: [`${nameOf(r)}\nModel accuracy ${f2(r.accuracy)} (95% range ${f2(r.ci[0])} to ${f2(r.ci[1])}) on ${r.n_test} tickets`,
+         `Guessing "${r.baseline_class}" every time scores ${f2(r.baseline_accuracy)}`]
+})), [{ name: "Model", color: "var(--s1)" }, { name: "Guess", color: "var(--s2)" }], { aria: "Model accuracy against the always-guess baseline, per tenant and target" });
+legend($("leg2"), [{ name: "Model macro F1", color: "var(--s1)" }, { name: "Always guess the biggest class", color: "var(--s2)" }]);
+barChart($("ch2"), sorted.map((r) => ({
+  label: nameOf(r), flag: false, values: [r.macro_f1, r.baseline_macro_f1],
+  tips: [`${nameOf(r)}\nMacro F1 ${f2(r.macro_f1)}, weighted F1 ${f2(r.weighted_f1)}`, `Always-guess macro F1 ${f2(r.baseline_macro_f1)}`]
+})), [{ name: "Model", color: "var(--s1)" }, { name: "Guess", color: "var(--s2)" }], { aria: "Model macro F1 against the always-guess baseline" });
+
+/* warnings */
+const worse = RUNS.filter((r) => r.accuracy < r.baseline_accuracy);
+let w = "";
+worse.forEach((r) => { w += `<div class="warn">⚠ <b>${esc(nameOf(r))}</b> scores ${f2(r.accuracy)}, below the ${f2(r.baseline_accuracy)} you get by always answering “${esc(r.baseline_class)}”.</div>`; });
+$("warnings").innerHTML = w;
+$("ucount").textContent = DATA.unscored.length;
+$("unscored").innerHTML = "<table><thead><tr><th>Tenant</th><th>Target</th><th>State</th></tr></thead><tbody>" +
+  DATA.unscored.map((u) => `<tr><td>${esc(u.tenant)}</td><td>${esc(u.target)}</td><td style="text-align:left">${esc(u.state)}</td></tr>`).join("") + "</tbody></table>";
+
+/* detail view */
+const pick = $("pick");
+sorted.forEach((r, i) => { const o = document.createElement("option"); o.value = i; o.textContent = nameOf(r) + " (" + r.n_test + " tests)"; pick.appendChild(o); });
+function detail() {
+  const r = sorted[+pick.value];
+  $("stats").innerHTML = [["Test tickets", r.n_test], ["Accuracy", f2(r.accuracy)], ["95% range", f2(r.ci[0]) + " – " + f2(r.ci[1])],
+    ["Macro F1", f2(r.macro_f1)], ["Weighted F1", f2(r.weighted_f1)], ["Always-guess accuracy", f2(r.baseline_accuracy)]]
+    .map((x) => `<div class="stat"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
+  const big = $("bigmx"); big.replaceChildren(matrixEl(r, false));
+  barChart($("ch3"), r.per_class.map((c) => ({ label: `${c.class} (n=${c.support})`, flag: false, values: [c.f1],
+    tips: [`${c.class}\nprecision ${f2(c.precision)}, recall ${f2(c.recall)}, F1 ${f2(c.f1)}\n${c.support} test tickets`] })),
+    [{ name: "F1", color: "var(--s1)" }], { left: 170, W: 520, minW: 0, aria: "F1 score per class" });
+  legend($("leg4"), [{ name: "Share of tickets at or above the confidence", color: "var(--s1)" }, { name: "Accuracy on those tickets", color: "var(--s2)" }]);
+  barChart($("ch4"), r.at_confidence.map((a) => ({ label: "confidence ≥ " + pct(a.threshold), flag: false,
+    values: [a.coverage, a.accuracy], tips: [`${pct(a.coverage)} of test tickets reach this confidence`,
+      a.accuracy == null ? "No tickets reach this confidence" : `Accuracy on those tickets: ${f2(a.accuracy)}`] })),
+    [{ name: "Coverage", color: "var(--s1)" }, { name: "Accuracy", color: "var(--s2)" }], { left: 150, aria: "Confidence coverage and accuracy" });
+  if (r.at_confidence.every((a) => a.coverage === 0)) {
+    $("ch4").insertAdjacentHTML("beforeend", '<p class="note">No test ticket reaches even 50% confidence for this model, so every prediction would be flagged “low confidence”.</p>');
+  }
+}
+pick.addEventListener("change", detail);
+detail();
+
+/* every matrix */
+const all = $("all");
+sorted.forEach((r) => {
+  const card = document.createElement("div"); card.className = "card mini";
+  card.innerHTML = `<h4>${esc(nameOf(r))}</h4><p>accuracy ${f2(r.accuracy)} · macro F1 ${f2(r.macro_f1)} · ${r.n_test} tests</p>`;
+  card.appendChild(matrixEl(r, true)); all.appendChild(card);
+});
+
+/* table view */
+$("tbl").innerHTML = "<table><thead><tr><th>Tenant</th><th>Target</th><th>Tests</th><th>Accuracy</th><th>95% low</th><th>95% high</th><th>Macro F1</th><th>Weighted F1</th><th>Guess accuracy</th><th>Guess macro F1</th></tr></thead><tbody>" +
+  sorted.map((r) => `<tr><td>${esc(r.tenant)}</td><td>${esc(r.target)}</td><td>${r.n_test}</td><td>${f2(r.accuracy)}</td><td>${f2(r.ci[0])}</td><td>${f2(r.ci[1])}</td><td>${f2(r.macro_f1)}</td><td>${f2(r.weighted_f1)}</td><td>${f2(r.baseline_accuracy)}</td><td>${f2(r.baseline_macro_f1)}</td></tr>`).join("") + "</tbody></table>";
+</script>
+</body>
+</html>

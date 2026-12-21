@@ -11,10 +11,11 @@ import pandas as pd
 import pytest
 
 from aitc.data.split import clean_target, split_three
-from aitc.registry.store import load_current
+from aitc.registry.store import load_current, withdraw_current
 from aitc.synthetic.generator import TenantSpec, generate_tenant
 from aitc.synthetic.vocab import TAXONOMY_A
 from aitc.training.config import ConfigError, load_training_config
+from aitc.training.gate import check_gate
 from aitc.training.pipeline import train_tenant
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "training.toml"
@@ -120,6 +121,60 @@ def test_retraining_creates_a_new_version_and_moves_current(trained: dict, tmp_p
     after = load_current(copy, "t-clean", "priority")[1]["version"]  # type: ignore[index]
     assert before != after
     assert len(list((copy / "t-clean" / "priority").glob("2*"))) == 2
+
+
+def _metrics(**over: object) -> dict:
+    """A metrics dict that passes every gate rule, with selected values overridden."""
+    base = {"n_test": 200, "accuracy": 0.90, "baseline_accuracy": 0.40, "baseline_majority_class": "Medium",
+            "macro_f1": 0.85, "baseline_macro_f1": 0.15, "weighted_f1": 0.90,
+            "per_class": [{"class": "A", "support": 100, "recall": 0.9}, {"class": "B", "support": 100, "recall": 0.9}]}
+    return {**base, **over}
+
+
+def test_gate_passes_a_good_model() -> None:
+    assert check_gate(CFG.gate, 1000, _metrics()).passed
+
+
+def test_gate_rejects_a_model_worse_than_always_guessing_the_biggest_class() -> None:
+    # Macro F1 and weighted F1 look fine, but accuracy 0.58 is below always answering the 77% class.
+    result = check_gate(CFG.gate, 1000, _metrics(accuracy=0.58, baseline_accuracy=0.77))
+    assert not result.passed and not result.checks["beats_baseline_accuracy"]
+    assert any("always answering" in r for r in result.reasons)
+
+
+def test_gate_rejects_macro_f1_under_the_absolute_floor() -> None:
+    result = check_gate(CFG.gate, 1000, _metrics(macro_f1=0.45, baseline_macro_f1=0.05))
+    assert not result.passed and not result.checks["min_macro_f1"]
+
+
+def test_unknown_calibrate_target_is_rejected(tmp_path: Path) -> None:
+    broken = tmp_path / "t.toml"
+    broken.write_text(CONFIG_PATH.read_text(encoding="utf-8").replace('["priority"]', '["colour"]'), encoding="utf-8")
+    with pytest.raises(ConfigError, match="colour"):
+        load_training_config(broken)
+
+
+def test_only_configured_targets_are_calibrated(trained: dict) -> None:
+    priority, _ = load_current(trained["dir"], "t-clean", "priority")  # type: ignore[misc]
+    category, _ = load_current(trained["dir"], "t-clean", "category")  # type: ignore[misc]
+    assert type(priority).__name__ == "CalibratedClassifierCV"
+    assert type(category).__name__ == "Pipeline"
+    assert load_current(trained["dir"], "t-clean", "priority")[1]["calibrated"] is True  # type: ignore[index]
+
+
+def test_calibrated_priority_is_not_under_confident(trained: dict) -> None:
+    metrics = next(r for r in trained["results"]["t-clean"] if r.target == "priority").metrics
+    at_half = next(row for row in metrics["at_confidence"] if row["threshold"] == 0.5)
+    assert at_half["coverage"] > 0.5  # before calibration only about 1% of priority predictions reached 50%
+
+
+def test_withdraw_current_stops_serving_but_keeps_versions(trained: dict, tmp_path: Path) -> None:
+    copy = tmp_path / "models"
+    shutil.copytree(trained["dir"], copy)
+    assert withdraw_current(copy, "t-clean", "group") is True
+    assert load_current(copy, "t-clean", "group") is None
+    assert len(list((copy / "t-clean" / "group").glob("2*"))) >= 1  # the saved version is still there
+    assert withdraw_current(copy, "t-clean", "group") is False  # nothing left to withdraw
 
 
 def test_tampered_model_file_is_rejected(trained: dict, tmp_path: Path) -> None:

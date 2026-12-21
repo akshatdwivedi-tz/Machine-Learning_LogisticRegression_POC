@@ -75,6 +75,8 @@ Person reviews and corrects  -->  ticket saved (SQLite, one file per tenant)
 │   ├── train_from_excel.py       train every tenant in an Excel file
 │   ├── make_training_report.py   build the HTML report with charts
 │   ├── eval_robustness.py        robustness check (typos, counterfactuals)
+│   ├── evaluate_test_set.py      re-score the LIVE models on their test sets
+│   ├── make_test_set_report.py   graph page of those scores (data/test_set_report.html)
 │   └── extract_to_excel.py       extract and mask tickets from a source database
 ├── src/aitc/
 │   ├── api/          FastAPI app and request schemas
@@ -87,7 +89,7 @@ Person reviews and corrects  -->  ticket saved (SQLite, one file per tenant)
 │   ├── web/          the ticket page (index.html, app.js, styles.css)
 │   ├── envutil.py    .env loading, fail-fast required variables
 │   └── tenants.py    tenant id validation and safe paths
-├── tests/unit/       70 tests
+├── tests/unit/       77 tests
 ├── .env.example      every environment variable, documented
 └── requirements.txt  pinned dependencies
 ```
@@ -143,7 +145,8 @@ Behaviour settings live in the TOML files:
 | `seed` | 42 | Makes the split, and so the results, repeatable |
 | `train_share` / `validation_share` | 0.70 / 0.15 | Test share is the rest (0.15) |
 | `min_examples_per_class` | 20 | Classes with fewer examples are dropped for that target |
-| `c_grid` | [0.1, 1.0, 10.0] | Regularisation values tried |
+| `c_grid` | [0.1, 1, 10, 100, 1000] | Regularisation values tried |
+| `calibrate_targets` | ["priority"] | Targets whose final model gets calibrated (honest) percentages |
 | `ngram_max`, `min_df` | 2, 2 | Words and word pairs, ignoring words seen in under 2 tickets |
 | `class_weight` | balanced | Rare classes count more |
 | `low_confidence_threshold` | 0.5 | Below this a prediction is flagged for checking |
@@ -244,6 +247,7 @@ Interactive docs are served by FastAPI at `/docs`.
 - **Cleaning:** blank labels removed, conflicting duplicates (same text, different labels) dropped, exact duplicates removed, rare classes dropped per target. A report records every drop.
 - **Tuning:** each `C` is fitted on train and scored by **macro F1** on validation. Ties go to the smaller `C`, the simpler model.
 - **Evaluation (test set, once):** accuracy with a Wilson 95% interval, macro and weighted F1, per-class precision, recall and F1, a confusion matrix, confidence coverage at 0.5, 0.7 and 0.9, and a **majority-class baseline** the model must beat.
+- **Calibration:** for targets in `calibrate_targets` (priority) the final model is wrapped in `CalibratedClassifierCV(method="sigmoid", cv=5)` so "70%" means right about 70 times in 100. Before this, only 1% of priority predictions reached 50% confidence although accuracy was 0.85; after it, 96% do (86% of those are right). It is not applied to category or group, where it lowered macro F1 on imbalanced data.
 - **Epochs:** this model has none. It uses the lbfgs optimiser, which iterates up to `max_iter` and stops when converged. See the learning guide for the difference between a model and its training method.
 
 ## Quality gate and model registry
@@ -257,8 +261,10 @@ A model is promoted only if **all** rules pass (`config/training.toml`, section 
 | Macro F1 above the majority baseline by | at least 0.10 |
 | Weighted F1 | at least 0.60 |
 | Recall for every class with more than 10 test rows | at least 0.20 |
+| Accuracy above "always answer the biggest class" by | at least 0.02 |
+| Macro F1 (absolute floor) | at least 0.50 |
 
-These numbers are **placeholders** pending your approval. Known weakness: the gate once passed a model with macro F1 0.35, so an absolute minimum macro F1 rule is recommended.
+These numbers are **placeholders** pending your approval. The last two rules were added after testing showed a group model scoring 0.58 accuracy where always answering the biggest class scores 0.77, yet passing the older rules.
 
 Registry layout:
 
@@ -272,7 +278,7 @@ models/<tenant>/<target>/
     current.json          which version is live
 ```
 
-`current.json` only moves when the gate passes, so a failed run never replaces a working model. Loading verifies the file's SHA-256 first. To roll back, point `current.json` at an older version.
+`current.json` only moves when the gate passes, so a failed run never replaces a working model. Training with `--withdraw-failed` also removes the pointer of a target whose new run failed, so an older model that no longer passes stops answering (the version folders stay on disk). Loading verifies the file's SHA-256 first. To roll back, point `current.json` at an older version.
 
 ## Security and privacy
 
@@ -291,7 +297,7 @@ $env:PYTHONPATH = "src"
 .venv\Scripts\python.exe -m pytest
 ```
 
-70 tests cover masking, the synthetic generator, tenant-id and path safety, splitting and leakage, the gate and registry, inference isolation and tampered-file refusal, and the API (routes, error shape, tenant isolation, no ticket text in logs). They prove the plumbing and safety rules. They do **not** prove model accuracy on real data.
+77 tests cover masking, the synthetic generator, tenant-id and path safety, splitting and leakage, the gate (including the beat-the-baseline-accuracy and macro F1 floor rules), calibration, withdrawing a model, the registry, inference isolation and tampered-file refusal, and the API (routes, error shape, tenant isolation, no ticket text in logs). They prove the plumbing and safety rules. They do **not** prove model accuracy on real data.
 
 ## Results so far
 
@@ -300,7 +306,7 @@ Trained on invented tenants. For `synth-clean-large` (about 1,500 tickets), test
 | Target | Accuracy | Macro F1 | Majority baseline macro F1 |
 |---|---|---|---|
 | Category | 0.92 | 0.92 | 0.07 |
-| Priority | 0.85 | 0.82 | 0.15 |
+| Priority | 0.85 | 0.83 | 0.15 |
 | Group | 0.78 | 0.75 | 0.05 |
 
 The gate behaves as designed on the other synthetic tenants: random-label data is rejected, tiny data is skipped, and rising label noise lowers the scores.
@@ -308,8 +314,8 @@ The gate behaves as designed on the other synthetic tenants: random-label data i
 ## Limitations
 
 - **No real-data accuracy.** All scores come from invented tickets with a known hidden rule: category from topic sentences, priority from one urgency sentence, group from category routing.
-- **Priority is weak on ordinary text.** Without an urgency cue the model is near chance (about 25 to 30%) and the page flags it. Whether "ASAP" means High or Critical is a business policy; the invented data labels it High.
-- **Unfamiliar wording gets a guess.** Words the model never saw carry no signal, and common filler words ("in", "to") can push a vague ticket toward the wrong class. Removing such words and widening the `C` grid are untested improvements.
+- **Priority depends on urgency wording.** Without a cue such as "asap" or "production is down", the model gives Medium at about 35 to 50% and the page flags it as unsure, which is the honest answer. (Its percentages used to be far too low; calibration fixed that.) Whether "ASAP" means High or Critical is a business policy; the invented data labels it High.
+- **Unfamiliar wording gets a guess.** Words the model never saw carry no signal, and common filler words ("in", "to") can push a vague ticket toward the wrong class. I tested removing common words and widening the `C` grid: the wider grid changed no test score, and removing common words was not better on validation, so neither changes the model. One ticket ("Need to fix this Bug Asap") still gets the wrong category. Retraining can also make individual tickets worse, so re-check tricky tickets after every retrain.
 - **Group depends on priority** in the invented data, because some top-priority tickets are routed to an escalation group.
 - **Robustness scores are optimistic.** The typo and counterfactual variants reuse the same templates.
 - **Masking has gaps:** unknown names, names glued to other characters, image ids such as `[cid:...]` mistaken for numbers, and repeated signature text.
@@ -320,7 +326,7 @@ The gate behaves as designed on the other synthetic tenants: random-label data i
 
 1. Train and evaluate on **real tenant data** (or an approved public dataset).
 2. A script that turns saved, corrected tickets into training data, retrains and passes the gate.
-3. Stop-word handling, a wider `C` grid and an absolute minimum macro F1 gate rule.
+3. Embeddings or real data for the oddly worded and vague tickets that still fail.
 4. An embeddings challenger, adopted only if it beats the baseline by more than the test-set uncertainty.
 5. Authentication, tenant registry, upload and train endpoints.
 

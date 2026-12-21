@@ -37,6 +37,15 @@ def check_gate(gate: GateConfig, n_fit_rows: int, metrics: dict[str, Any]) -> Ga
     checks["weighted_f1"] = metrics["weighted_f1"] >= gate.min_weighted_f1
     if not checks["weighted_f1"]:
         reasons.append(f"weighted F1 {metrics['weighted_f1']:.2f} is below {gate.min_weighted_f1:.2f}")
+    acc_gain = metrics["accuracy"] - metrics["baseline_accuracy"]
+    checks["beats_baseline_accuracy"] = acc_gain >= gate.min_accuracy_over_baseline
+    if not checks["beats_baseline_accuracy"]:
+        reasons.append(f"accuracy {metrics['accuracy']:.2f} does not beat always answering "
+                       f"'{metrics['baseline_majority_class']}' ({metrics['baseline_accuracy']:.2f}) "
+                       f"by {gate.min_accuracy_over_baseline:.2f}")
+    checks["min_macro_f1"] = metrics["macro_f1"] >= gate.min_macro_f1
+    if not checks["min_macro_f1"]:
+        reasons.append(f"macro F1 {metrics['macro_f1']:.2f} is below the absolute floor {gate.min_macro_f1:.2f}")
     weak = [c["class"] for c in metrics["per_class"]
             if c["support"] > gate.large_class_support and c["recall"] < gate.min_recall_for_large_classes]
     checks["no_ignored_class"] = not weak

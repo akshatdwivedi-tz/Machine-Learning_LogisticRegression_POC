@@ -20,6 +20,7 @@ from openpyxl import Workbook
 
 from aitc.data.loader import load_tenant_sheets
 from aitc.envutil import load_env_file, require_env
+from aitc.registry.store import withdraw_current
 from aitc.training.config import load_training_config
 from aitc.training.pipeline import TargetResult, train_tenant
 
@@ -70,6 +71,8 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--tenants", nargs="*")
+    parser.add_argument("--withdraw-failed", action="store_true",
+                        help="stop serving a target whose new run did not pass (default: keep the older live model)")
     args = parser.parse_args()
 
     load_env_file(ROOT / ".env")
@@ -86,9 +89,11 @@ def main() -> int:
         tenant_results = train_tenant(tenant_id, frame, cfg, models_dir)
         results.extend(tenant_results)
         for r in tenant_results:
+            withdrawn = args.withdraw_failed and r.status != "passed" and withdraw_current(models_dir, tenant_id, r.target)
             m = r.metrics
             score = f"acc {m['accuracy']:.2f} macroF1 {m['macro_f1']:.2f} (baseline {m['baseline_macro_f1']:.2f})" if m else ""
-            print(f"{tenant_id:28s} {r.target:9s} {r.status:8s} {score} {'; '.join(r.reasons)}")
+            print(f"{tenant_id:28s} {r.target:9s} {r.status:8s} {score} {'; '.join(r.reasons)}"
+                  f"{'  [older live model withdrawn]' if withdrawn else ''}")
     if args.report:
         write_report(args.report, results, expectations)
         print(f"report: {args.report}")

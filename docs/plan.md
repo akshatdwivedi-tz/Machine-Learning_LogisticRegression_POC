@@ -19,9 +19,11 @@ Rule for every milestone: it ends with passing tests and a short demo. I stop af
 | M3 Splitting | Done (`data/split.py`) |
 | M4 Training, evaluation, gate, registry | Done (`training/`, `registry/`). Trained all synthetic tenants. |
 | M5 Inference layer | Done (`inference/`). Robustness check run. |
-| M6 API | Done for predict, taxonomy, ticket create and list, health, tenants (`api/`, `tickets/`). Dataset upload and training-run endpoints are not built; training stays a script. 70 tests pass. |
+| M6 API | Done for predict, taxonomy, ticket create and list, health, tenants (`api/`, `tickets/`). Dataset upload and training-run endpoints are not built; training stays a script. 77 tests pass. |
 | M7 UI | Done (`web/`): tenant picker, classify, editable suggestions with confidence and low-confidence flag, create, recent tickets. Checked once in a browser on the desktop layout. Not checked on a real phone. |
 | Training report | Done: `scripts/make_training_report.py` builds `data/training_report.html` with charts (overview, confusion matrix, per-class, confidence, tuning, noise sweep). |
+| Test-set evaluation and graph page | Done: `scripts/evaluate_test_set.py` (re-scores live models on rebuilt test sets) and `scripts/make_test_set_report.py` (`data/test_set_report.html`). |
+| Model and gate improvements | Done: wider synthetic data, two new gate rules, calibrated priority, wider C grid, `--withdraw-failed`. See spec 19.3. 77 tests pass. |
 | M8 Embeddings challenger, M9 hardening | Not started |
 
 Deviations from the plan so far: training runs from a script, not an API endpoint. Upload and training-run endpoints are not built.

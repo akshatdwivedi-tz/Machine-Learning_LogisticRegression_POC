@@ -22,7 +22,7 @@ from aitc.registry.store import new_version, save_run
 from aitc.training.config import TrainingConfig
 from aitc.training.evaluate import evaluate
 from aitc.training.gate import check_gate, insufficient_data_reasons
-from aitc.training.models import build_pipeline, tune_c
+from aitc.training.models import build_final_model, tune_c
 
 
 @dataclass
@@ -52,7 +52,7 @@ def _metadata(result: TargetResult, cfg: TrainingConfig, data_hash: str, is_synt
     return {
         "tenant_id": result.tenant_id, "target": result.target, "version": result.version,
         "trained_at": datetime.now(timezone.utc).isoformat(), "algorithm": "tfidf_logreg",
-        "is_synthetic": is_synthetic, "seed": cfg.seed, "config": asdict(cfg), "data_hash": data_hash,
+        "is_synthetic": is_synthetic, "calibrated": result.target in cfg.calibrate_targets, "seed": cfg.seed, "config": asdict(cfg), "data_hash": data_hash,
         "clean": asdict(result.clean) if result.clean else None,
         "rows": {"train": result.n_train, "validation": result.n_val, "test": result.n_test},
         "stratified": result.stratified, "classes": result.classes, "best_c": result.best_c,
@@ -94,7 +94,7 @@ def train_target(tenant_id: str, df: pd.DataFrame, target: str, cfg: TrainingCon
     result.n_train, result.n_val, result.n_test = len(train), len(val), len(test)
     result.best_c, result.c_scores = tune_c(cfg, train, val, target)
     fit = pd.concat([train, val])
-    model = build_pipeline(cfg, result.best_c).fit(fit["text"], fit[target])
+    model = build_final_model(cfg, result.best_c, target).fit(fit["text"], fit[target])
     result.metrics = evaluate(model, test, target, fit[target], cfg.confidence_thresholds)
     verdict = check_gate(cfg.gate, len(fit), result.metrics)
     result.status = "passed" if verdict.passed else "failed"

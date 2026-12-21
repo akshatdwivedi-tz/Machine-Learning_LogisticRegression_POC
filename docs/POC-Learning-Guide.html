@@ -90,6 +90,7 @@ svg{max-width:100%;height:auto}
 
 <h1>How the Ticket Classification POC works</h1>
 <p class="lead">From "what is a virtual environment" to "how a model decides". Every tool, term and step we used, explained from the bottom up. Read one section at a time; each one starts with a one-line summary.</p>
+<p class="dim">New to machine learning? Read <code>ML-From-Zero-Book.html</code> first. It teaches the ideas in plain words. This guide then shows the real code and the real numbers.</p>
 
 <div class="box"><b class="t">How to read this</b>
 <p>Each section opens with <b>In one line</b>. If that is enough, skip to the next section. Boxes marked <b>Why</b> explain a design decision, because the reasoning is what you will be asked about in a review.</p>
@@ -155,7 +156,7 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <div class="box"><b class="t">Why</b><p>Settings that change per machine belong in environment variables. If one is missing, the app stops at start-up and names it. It does not silently guess a default, because a guess works locally and fails later in another environment. Data and models are ignored because they can contain customer-derived content and are rebuilt by scripts.</p></div>
 
 <h3>Git, Docker and PostgreSQL (only for getting the data)</h3>
-<p><b>Git</b> is initialised but there are no commits yet. <b>Docker</b> ran a throwaway PostgreSQL container (<code>aitc-pg</code>, port 5433) only to read your database dump. The app itself never talks to PostgreSQL.</p>
+<p><b>Git</b> tracks the project, and the code is pushed to a <b>public</b> GitHub repository, so secrets, data and trained models must never be committed (the <code>.gitignore</code> and a pre-push scan guard that). <b>Docker</b> ran a throwaway PostgreSQL container (<code>aitc-pg</code>, port 5433) only to read your database dump. The app itself never talks to PostgreSQL.</p>
 
 <h3>PowerShell run pattern</h3>
 <pre><code>$env:PYTHONPATH = "src"
@@ -173,7 +174,7 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td><b>FastAPI</b></td><td>Web framework: URL routes become Python functions</td><td>The API</td></tr>
 <tr><td><b>uvicorn</b></td><td>The server process that runs the FastAPI app</td><td>Start command</td></tr>
 <tr><td><b>httpx</b></td><td>HTTP client; FastAPI's <code>TestClient</code> uses it</td><td>API tests</td></tr>
-<tr><td><b>pytest</b></td><td>Finds and runs test functions</td><td>70 tests</td></tr>
+<tr><td><b>pytest</b></td><td>Finds and runs test functions</td><td>77 tests</td></tr>
 <tr><td><b>sqlite3</b></td><td>Built into Python: a database in one file</td><td>Saved tickets, one file per tenant</td></tr>
 <tr><td><b>tomllib / TOML</b></td><td>Built in. A simple settings file format</td><td><code>config/training.toml</code>, <code>inference.toml</code></td></tr>
 </table></div>
@@ -207,6 +208,7 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td><code>synth-random-labels</code></td><td>Labels are random. The gate <b>must reject</b> this one.</td></tr>
 <tr><td><code>synth-small</code></td><td>Too few rows. The gate must reject it.</td></tr></table></div>
 <div class="box warn"><b class="t">Important limit</b><p>In this invented data, <b>category follows the topic sentence</b> and <b>priority follows one urgency sentence</b> from a fixed list. High scores prove the pipeline works. They do not predict accuracy on real tickets.</p></div>
+<div class="box"><b class="t">Wording matters (data version 2)</b><p>The first version of the invented tickets used only 5 sentences per category, and the model learned those exact phrases. The current version uses about 14 per category, everyday words such as "bug", "error", "broken" and "asap", short tickets, typos, and urgency tags in titles ("asap", "URGENT - outage"). It is much better, but still invented.</p></div>
 
 <h3>Masking: removing personal data</h3>
 <p>Before text goes into any Excel file, <code>masking.py</code> strips HTML, then replaces emails, URLs, phone numbers (9+ digits), long numbers (5+ digits) and known person names (taken from your database) with placeholders like <code>[PERSON_3]</code>. A residual check counts what still looks personal. Known gaps: unknown names, names glued to other characters, signature boilerplate.</p>
@@ -295,14 +297,14 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <h3>Tuning C</h3>
 <pre><code>def tune_c(cfg, train, val, target):
     scores = {}
-    for c in cfg.c_grid:                       # [0.1, 1.0, 10.0]
+    for c in cfg.c_grid:                       # [0.1, 1, 10, 100, 1000]
         model = build_pipeline(cfg, c).fit(train["text"], train[target])
         scores[c] = f1_score(val[target], model.predict(val["text"]), average="macro", zero_division=0)
     best = max(scores, key=lambda c: (scores[c], -c))   # tie: smaller C (simpler model)
     return best, scores</code></pre>
 <span class="file">src/aitc/training/models.py (shortened)</span>
 <p>This is a <b>hyperparameter search</b>: try each value, keep the best on validation. <b>Hyperparameters</b> are settings you choose; <b>parameters</b> (the word weights) are learned. After picking C, the final model is refit on train + validation, then scored once on test.</p>
-<div class="box warn"><b class="t">Known weakness</b><p>For category and group the best C was the largest in the grid (10). That suggests the grid is too narrow and should be widened (for example up to 100).</p></div>
+<div class="box good"><b class="t">Checked</b><p>When the grid stopped at 10, the best C for category and group sat at the edge. I widened the grid to 1000 and compared on identical splits: <b>no test score changed</b>, so the old grid was not hiding a better model. The wider grid stays because it costs nothing.</p></div>
 
 <h3>Why a Pipeline</h3>
 <p>TF-IDF and the classifier sit in one <code>Pipeline</code> object. The vocabulary is therefore learned from training text only and the same steps run on new tickets. It also means one file holds everything needed to predict.</p>
@@ -310,6 +312,16 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <h3>Reproducibility</h3>
 <p><code>seed = 42</code> fixes the random split, so the same data gives the same split and the same metrics on a re-run.</p>
 
+<h3>Calibration: making the percentages honest</h3>
+<p>A model's percentage should mean something: of all tickets it calls "70%", about 70% should be right. When that holds the model is <b>calibrated</b>. Logistic regression with strong regularisation tends to report <b>modest</b> percentages even when it is right, so it can be accurate and still look unsure.</p>
+<p>Our priority model showed this: 85% accuracy, but only 1% of tickets reached 50% confidence. The fix is to wrap the final model in <code>CalibratedClassifierCV(method="sigmoid", cv=5)</code>. It fits 5 copies on different slices of the data and learns how to stretch the percentages to match reality.</p>
+<pre><code>def build_final_model(cfg, c, target):
+    base = build_pipeline(cfg, c)
+    if target in cfg.calibrate_targets:       # ["priority"] in config/training.toml
+        return CalibratedClassifierCV(base, method="sigmoid", cv=5)
+    return base</code></pre>
+<span class="file">src/aitc/training/models.py</span>
+<div class="box"><b class="t">Why only priority</b><p>On the three tenants I compared, calibrating priority raised the share of answers that reach 50% confidence from 52% to 95% and nudged accuracy and macro F1 up. Calibrating category and group made probabilities more honest but <b>lowered macro F1</b> (0.75 to 0.73 on average; 0.40 to 0.29 on the imbalanced group), because it undoes the balanced class weights and favours the big class. So it is a per-target setting.</p></div>
 <h2 id="s8" data-part="Machine learning">8. How we measure a model</h2>
 <div class="box good"><b class="t">In one line</b><p>Accuracy alone can lie. We also check per-class precision and recall, compare to a "just guess the biggest class" baseline, and show how uncertain the score is.</p></div>
 
@@ -339,7 +351,7 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td>Weighted F1</td><td>Average weighted by how many tickets each class has</td><td>Reflects day-to-day performance</td></tr></table>
 
 <h3>Wilson 95% interval</h3>
-<p>A score on 219 test tickets is itself uncertain. The Wilson interval gives a range. For priority on <code>synth-clean-large</code>: accuracy 0.854, interval 0.80 to 0.89. More test rows, narrower range.</p>
+<p>A score on 223 test tickets is itself uncertain. The Wilson interval gives a range. For priority on <code>synth-clean-large</code>: accuracy 0.85, interval 0.80 to 0.89. More test rows, narrower range.</p>
 <pre><code>def wilson_interval(successes, n, z=1.96):
     if n == 0:
         return 0.0, 1.0
@@ -356,6 +368,8 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <h3>Confidence coverage</h3>
 <p>For thresholds 0.5, 0.7, 0.9 we record: <b>coverage</b> (share of tickets the model is at least that sure about) and <b>accuracy among those</b>. This tells you where to set the "low confidence" flag.</p>
 
+<h3>Accuracy against the always-guess score</h3>
+<p>Every evaluation also records what you would score by always answering the most common class (<code>baseline_accuracy</code>). If a model cannot beat that, a human sorting blindly would do as well. One of our group models scored <b>0.58</b> where always answering "Finance Team" scores <b>0.77</b>. The gate now checks for this (next section).</p>
 <h2 id="s9" data-part="Machine learning">9. The quality gate</h2>
 <div class="box good"><b class="t">In one line</b><p>A trained model is only made available if it passes every rule. Otherwise the reports are kept but no model is promoted.</p></div>
 <div class="scroll"><table><tr><th>Rule</th><th>Value now</th><th>Catches</th></tr>
@@ -363,13 +377,18 @@ httpx==0.29.0          # HTTP client (used by the API test client)</code></pre>
 <tr><td><code>min_test_rows</code></td><td>40</td><td>A test too small to trust</td></tr>
 <tr><td><code>min_macro_f1_over_baseline</code></td><td>0.10</td><td>Model no better than guessing the biggest class</td></tr>
 <tr><td><code>min_weighted_f1</code></td><td>0.60</td><td>Generally poor model</td></tr>
-<tr><td><code>min_recall_for_large_classes</code> (classes with over 10 test rows)</td><td>0.20</td><td>A model that ignores a big class</td></tr></table></div>
+<tr><td><code>min_recall_for_large_classes</code> (classes with over 10 test rows)</td><td>0.20</td><td>A model that ignores a big class</td></tr>
+<tr><td><code>min_accuracy_over_baseline</code> <span class="tag">new</span></td><td>0.02</td><td>A model no better than always guessing the biggest class</td></tr>
+<tr><td><code>min_macro_f1</code> <span class="tag">new</span></td><td>0.50</td><td>A model that is poor on average, whatever the baseline</td></tr></table></div>
 <pre><code>gain = metrics["macro_f1"] - metrics["baseline_macro_f1"]
 checks["beats_baseline"] = gain &gt;= gate.min_macro_f1_over_baseline
 ...
-checks["weighted_f1"] = metrics["weighted_f1"] &gt;= gate.min_weighted_f1</code></pre>
+checks["weighted_f1"] = metrics["weighted_f1"] &gt;= gate.min_weighted_f1
+acc_gain = metrics["accuracy"] - metrics["baseline_accuracy"]
+checks["beats_baseline_accuracy"] = acc_gain &gt;= gate.min_accuracy_over_baseline
+checks["min_macro_f1"] = metrics["macro_f1"] &gt;= gate.min_macro_f1</code></pre>
 <span class="file">src/aitc/training/gate.py (excerpt)</span>
-<div class="box warn"><b class="t">Known weakness</b><p>The gate passed <code>synth-imbalanced</code> group at macro F1 0.35, which is weak. I proposed adding an absolute minimum macro F1 (for example 0.50). All thresholds are my placeholders, not approved numbers.</p></div>
+<div class="box good"><b class="t">A gate bug, found by testing and fixed</b><p>The gate once passed <code>synth-imbalanced</code> group even though its accuracy (0.58) was below always answering the biggest class (0.77). It passed because macro F1 and weighted F1 both cleared their rules. The two new rules above close that gap: on retraining, that model failed and its older model was withdrawn. All thresholds are still my placeholders, not approved numbers.</p></div>
 <div class="box"><b class="t">Why a gate at all</b><p>Without one, a model trained on bad or tiny data would silently start labelling real tickets. A gate turns "is this good enough?" into a written rule that fails loudly with reasons.</p></div>
 
 <h2 id="s10" data-part="System">10. The model registry (saved models)</h2>
@@ -386,8 +405,10 @@ checks["weighted_f1"] = metrics["weighted_f1"] &gt;= gate.min_weighted_f1</code>
 <ul>
 <li><b>Versioned folders</b>: you can roll back by pointing <code>current.json</code> at an older version.</li>
 <li><b>SHA-256 hash</b>: loading checks the file's fingerprint, so a tampered or corrupted model is refused. Loading a pickle-style file from an untrusted place can run code, so the hash check matters.</li>
-<li><b>Failed runs</b> keep their reports but no model file, so you can see why it failed.</li></ul>
-<p>Result so far: 27 runs across 9 tenants, 17 promoted.</p>
+<li><b>Failed runs</b> keep their reports but no model file, so you can see why it failed.</li>
+<li><b>Calibrated or not</b>: <code>metadata.json</code> records <code>"calibrated": true</code> for targets whose probabilities were calibrated (priority).</li>
+<li><b>Withdrawing</b>: <code>train_from_excel.py --withdraw-failed</code> deletes only <code>current.json</code> for a target whose new run failed, so an older model that no longer passes stops answering. The version folders stay on disk. Without the flag, an older live model keeps serving after a failed retrain, which is how a stale model once hid in our results.</li></ul>
+<p>Latest retrain: 27 runs across 9 tenants. 15 passed and went live; 12 did not (see section 16).</p>
 
 <h2 id="s11" data-part="System">11. Inference: using the model</h2>
 <div class="box good"><b class="t">In one line</b><p>A request names one tenant; we load only that tenant's current models and return a label, confidence and status per target.</p></div>
@@ -401,6 +422,8 @@ status = "ok" if confidence &gt;= self._cfg.low_confidence_threshold else "low_c
 <tr><td><code>ok</code></td><td>Confidence at or above 0.5 (set in <code>config/inference.toml</code>)</td></tr>
 <tr><td><code>low_confidence</code></td><td>Below 0.5. The page shows a badge asking you to check.</td></tr>
 <tr><td><code>no_model</code></td><td>This tenant has no passing model for that target</td></tr></table>
+<h3>Calibrated percentages</h3>
+<p>Priority's saved model is a <code>CalibratedClassifierCV</code> wrapping the usual pipeline. The service does not care: it only calls <code>predict_proba</code> and reads <code>classes_</code>, which both kinds of model provide. That is why swapping in a calibrated model needed no change here.</p>
 <h3>Tenant isolation, three layers</h3>
 <ol>
 <li><b>Tenant id format</b>: only <code>^[a-z0-9][a-z0-9_-]{1,40}$</code>. No slashes, no dots, so no path tricks like <code>../</code>.</li>
@@ -441,34 +464,58 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <li>All 9 tenants: taxonomy, predict and list all returned 200.</li>
 <li>Only one real failure exists: <code>GET /favicon.ico</code> returns 404 (the page has no icon). It shows as a red line in browser developer tools but is harmless.</li></ul>
 
-<h3>Why Classify "does not classify properly"</h3>
-<p>I tested <code>synth-clean-large</code> with realistic tickets:</p>
-<div class="scroll"><table><tr><th>Ticket</th><th>Category</th><th>Priority</th><th>Group</th></tr>
-<tr><td>Cannot log in to my account (URGENT...)</td><td>Login Access 100%</td><td>High 31% (low)</td><td>Identity Team 91%</td></tr>
-<tr><td>App crashes on save</td><td>Bug Report 100%</td><td>Critical 30% (low)</td><td>Engineering 94%</td></tr>
-<tr><td>Please add dark mode</td><td>Feature Request 99%</td><td>Low 28% (low)</td><td>Product 94%</td></tr>
-<tr><td>Package not delivered</td><td>Shipping 99%</td><td>High 28% (low)</td><td>Logistics 97%</td></tr>
-<tr><td>Charged twice</td><td>Billing 99%</td><td>Medium 29% (low)</td><td>Finance Team 97%</td></tr>
-<tr><td>"hello" / "help"</td><td>Login Access 34% (low)</td><td>Critical 28% (low)</td><td>Escalations 49% (low)</td></tr></table></div>
-<div class="box warn"><b class="t">What this shows</b>
-<p><b>Category and group are right.</b> Priority sits near 25-30%, which is about chance for 4 classes, and the page flags it "low confidence".</p>
-<p>Reason: in the invented data, priority was written from a fixed list of urgency sentences ("This is blocking my team today."). Your real-style tickets do not contain those sentences, so the model has nothing to go on. When I added them, priority came out right:</p></div>
-<div class="scroll"><table><tr><th>Sentence added</th><th>Priority predicted</th></tr>
-<tr><td>No rush, whenever you have time.</td><td>Low 48%</td></tr>
-<tr><td>It is affecting my work a little.</td><td>Medium 45%</td></tr>
-<tr><td>This is blocking my team today.</td><td>High 41%</td></tr>
-<tr><td>Production is down and we are losing money.</td><td>Critical 57%</td></tr></table></div>
-<p>So the model works on what it was taught. The limit is the invented training data, not a bug in the page. The test score (accuracy 0.85) was measured on tickets that <i>do</i> contain those sentences.</p>
-<div class="box"><b class="t">What would fix it for real</b><p>Train on real tickets with real priorities. Words like "urgent" and "asap" would then carry weight, and the priority model would learn them. My confidence values staying under about 60% even when right is probably because 15% of the invented urgency sentences were deliberately random and priority hangs on one short sentence; I have not verified that.</p></div>
-<p><b>If you saw a different message</b> (red text under the form, or something in the browser console), tell me its exact words and which action triggered it. I could not reproduce one.</p>
+<h3>What looked like "it can't classify properly", and what it really was</h3>
+<p>Two different problems hid behind that sentence. I measured both, fixed what could be fixed, and kept the numbers so you can see what changed.</p>
+
+<h3>Problem 1: priority was right but always said "low confidence"</h3>
+<p>Measured on the 223 test tickets of <code>synth-clean-large</code>:</p>
+<div class="scroll"><table><tr><th></th><th>Before</th><th>After calibration</th></tr>
+<tr><td>Share of priority answers that reach 50% confidence</td><td>1%</td><td><b>96%</b></td></tr>
+<tr><td>How often those answers are right</td><td>0.50 (only 2 tickets)</td><td><b>0.86</b></td></tr>
+<tr><td>Overall priority accuracy</td><td>0.85</td><td>0.85</td></tr>
+<tr><td>Macro F1</td><td>0.82</td><td>0.83</td></tr></table></div>
+<div class="box warn"><b class="t">What was wrong</b>
+<p>The model picked the right priority 85% of the time but reported only about 25 to 45% confidence, so the page flagged almost everything. The model was <b>under-confident</b>. A warning that fires on everything teaches people to ignore it.</p></div>
+<div class="box good"><b class="t">The fix: calibration</b>
+<p>Calibration re-scales the percentages so "70%" means right about 70 times in 100. It is switched on for priority only (<code>calibrate_targets = ["priority"]</code> in <code>config/training.toml</code>). Details in section 7.</p></div>
+<p>After the fix, the same kind of ticket behaves sensibly. "Need to fix this Bug Asap" now gives <b>High at 81%</b>, "Production down ASAP" gives <b>Critical at 73%</b>, and tickets with no urgency wording give Medium at about 35 to 50%, which is still flagged as unsure. That is correct: nothing in the text says how urgent it is.</p>
+
+<h3>Problem 2: wrong category or group on oddly worded tickets</h3>
+<p>The first invented training tickets used only 5 template sentences per category. The model learned those exact phrases, not the idea of each category. I rewrote the invented data (about 14 sentences per category, everyday words like "bug", "error", "broken" and "asap", short tickets, typos, urgency tags in titles), then retrained. Same tickets, before and after:</p>
+<div class="scroll"><table><tr><th>Ticket</th><th>Before</th><th>After</th></tr>
+<tr><td>Where is my parcel</td><td>Bug Report 47% ❌, group Finance Team 31% ❌</td><td><b>Shipping 99% ✅, Logistics 98% ✅</b></td></tr>
+<tr><td>Can't sign in</td><td>Group Escalations 35% ❌</td><td><b>Identity Team 62% ✅</b></td></tr>
+<tr><td>Need to fix this Bug Asap</td><td>Login Access 41% ❌, group Identity Team 21% ❌, priority High 35%</td><td>Login Access 42% ❌ (still wrong), group <b>Engineering 38% ✅</b>, priority <b>High 81%</b></td></tr>
+<tr><td>Production down ASAP</td><td>-</td><td>Priority <b>Critical 73%</b>, group Escalations 88%</td></tr>
+<tr><td>Update on my case (vague)</td><td>Billing 50%</td><td>Billing 82% ⚠ overconfident on a vague ticket</td></tr>
+<tr><td>Slow dashboard</td><td>Bug Report 92% ✅, Engineering 83% ✅</td><td>Bug Report 76% ✅, group <b>Escalations 49% ❌ (got worse)</b></td></tr></table></div>
+<div class="box warn"><b class="t">Still open</b>
+<ul><li><b>"Need to fix this Bug Asap"</b> still gets the wrong category. The ticket has few words the model relies on, and the filler words ("in", "to", "fix") push it toward Login Access. The page flags it low confidence (42%).</li>
+<li><b>Vague tickets</b> can still get a confident wrong answer.</li>
+<li><b>"Slow dashboard"</b> got worse on group (Engineering before, Escalations now). Retraining on new data can move individual tickets the wrong way even when the overall scores improve. It is a reminder to keep a fixed set of tricky tickets and re-check them after every retrain.</li>
+<li><b>Escalations</b> remains the weakest group. In the invented data only about 70% of Critical tickets go there, so it is noisy by design.</li></ul></div>
+
+<h3>What we tried that did not help</h3>
+<p>I compared variants on the <b>same splits</b> and chose by the <b>validation</b> score, not the test score, so the test set stayed an honest final exam. Mean over 9 models:</p>
+<div class="scroll"><table><tr><th>Idea</th><th>Result</th><th>Decision</th></tr>
+<tr><td>Wider C grid (up to 1000)</td><td>No change on any test score</td><td>Kept. It is harmless and it removes the "best value sits at the edge" worry.</td></tr>
+<tr><td>Remove common English words (stop words)</td><td>Validation macro F1 0.753 against 0.758, so not better where it counts. Test macro F1 +0.013, but mixed per model.</td><td>Not adopted</td></tr>
+<tr><td>Ignore words in over 30% of tickets</td><td>No gain</td><td>Not adopted</td></tr>
+<tr><td>Calibrate every target</td><td>Probabilities become honest (log-loss 0.74 → 0.58), but macro F1 falls (0.75 → 0.73). On the imbalanced group model it fell from 0.40 to 0.29, because calibration undoes the balanced class weights and favours the big class.</td><td>Not adopted for category or group</td></tr>
+<tr><td>Calibrate priority only</td><td>Priority answers reaching 50%: 52% → 95% on average over three tenants. Accuracy and macro F1 both ticked up.</td><td><b>Adopted</b></td></tr></table></div>
+<div class="box"><b class="t">Policy, not fact</b><p>The invented data labels "asap" as High, because the phrase "as soon as possible" was High. Whether ASAP should mean Critical in your company is a business rule. Change it in <code>synthetic/vocab.py</code> (or, with real data, let your team's labels decide).</p></div>
+
+<h3>The one real error in the logs</h3>
+<p>The server log shows only 200 and 201 responses. The one failure is <code>GET /favicon.ico</code> returning 404, because the page has no icon. It appears in the browser's developer tools but is harmless.</p>
+<p><b>If you see a different message</b> on the page, tell me the exact words, the tenant and what you clicked.</p>
 
 <h2 id="s14" data-part="System">14. Tests</h2>
-<div class="box good"><b class="t">In one line</b><p>70 automated tests prove the plumbing works and that the safety rules hold. They do not prove the model is accurate on real data.</p></div>
+<div class="box good"><b class="t">In one line</b><p>77 automated tests prove the plumbing works and that the safety rules hold. They do not prove the model is accurate on real data.</p></div>
 <table><tr><th>File</th><th>Guards</th></tr>
 <tr><td><code>test_masking.py</code></td><td>Emails, phones, URLs, names are masked (invented examples)</td></tr>
 <tr><td><code>test_synthetic.py</code></td><td>Generator is deterministic and its labels follow its rules</td></tr>
 <tr><td><code>test_tenants.py</code></td><td><code>../x</code>, absolute paths, empty ids are rejected</td></tr>
-<tr><td><code>test_training.py</code></td><td>Splits, gate decisions, registry, no leakage</td></tr>
+<tr><td><code>test_training.py</code></td><td>Splits, gate decisions (including the beat-the-baseline-accuracy and macro F1 floor rules), calibration of priority only, withdrawing a model, registry, no leakage</td></tr>
 <tr><td><code>test_inference.py</code></td><td>Tenants only return their own labels; tampered model refused</td></tr>
 <tr><td><code>test_api.py</code></td><td>Routes, error shape, isolation, no ticket text in logs or errors</td></tr></table>
 <pre><code>def test_logs_contain_no_ticket_text(client, caplog):
@@ -480,6 +527,8 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <span class="file">tests/unit/test_api.py</span>
 <p>A <b>fixture</b> (like <code>client</code>) is setup code pytest hands to a test. A <b>TestClient</b> calls the API in memory without starting a server.</p>
 
+<h3>Checking the live models on the test set</h3>
+<p>Two scripts re-check performance independently of training. <code>scripts/evaluate_test_set.py</code> rebuilds each tenant's test set (same seed and cleaning), loads the model that is <i>live</i>, scores only the test tickets, and compares with the stored numbers. A model trained on different data is reported as STALE, not scored. <code>scripts/make_test_set_report.py</code> turns the same scores into a graph page, <code>data/test_set_report.html</code>.</p>
 <h2 id="s15" data-part="Training terms">15. Training terms: epoch, batch, loss and friends</h2>
 <div class="box good"><b class="t">In one line</b><p>These words describe <i>how a model is trained step by step</i>. Our logistic regression barely needs them. Neural networks live by them.</p></div>
 <div class="scroll"><table><tr><th>Term</th><th>Meaning</th><th>Picture</th></tr>
@@ -511,47 +560,75 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 <div class="box warn"><b class="t">Not run yet</b><p>I offered a small experiment: train scikit-learn's <code>MLPClassifier</code> (a small neural network; it exposes <code>max_iter</code> as epochs, <code>batch_size</code>, <code>learning_rate_init</code>, <code>loss_curve_</code>, <code>early_stopping</code>) on one synthetic tenant and plot the curves. It has not been run.</p></div>
 
 <h2 id="s16" data-part="Results">16. Results and honest limits</h2>
-<div class="box good"><b class="t">In one line</b><p>The whole pipeline works end to end. The scores prove that, not real-world accuracy.</p></div>
-<h3>One real example (priority, <code>synth-clean-large</code>)</h3>
-<div class="grid">
-<div class="stat"><span>Test tickets</span><b>219</b></div>
-<div class="stat"><span>Accuracy</span><b>0.854</b></div>
-<div class="stat"><span>95% range</span><b>0.80 - 0.89</b></div>
-<div class="stat"><span>Macro F1</span><b>0.834</b></div>
-<div class="stat"><span>Baseline accuracy</span><b>0.447</b></div>
-<div class="stat"><span>Baseline macro F1</span><b>0.155</b></div></div>
+<div class="box good"><b class="t">In one line</b><p>The whole pipeline works end to end and is now checked by an independent test-set script. The scores prove that, not real-world accuracy.</p></div>
+
+<h3>Test-set scores of the live models (invented tenants)</h3>
+<p>Scored by <code>scripts/evaluate_test_set.py</code>, which rebuilds each test set with the same seed and rules and scores only those tickets. Every number matched what training recorded.</p>
+<div class="scroll"><table><tr><th>Tenant</th><th>Target</th><th>Test tickets</th><th>Accuracy (95% range)</th><th>Macro F1</th><th>Always-guess macro F1</th></tr>
+<tr><td><code>synth-clean-large</code></td><td>category</td><td>224</td><td>0.92 (0.87 to 0.95)</td><td>0.92</td><td>0.07</td></tr>
+<tr><td></td><td>priority</td><td>223</td><td>0.85 (0.80 to 0.89)</td><td>0.83</td><td>0.15</td></tr>
+<tr><td></td><td>group</td><td>223</td><td>0.78 (0.73 to 0.83)</td><td>0.75</td><td>0.05</td></tr>
+<tr><td><code>synth-other-taxonomy</code></td><td>category / priority / group</td><td>105</td><td>0.90 / 0.79 / 0.79</td><td>0.89 / 0.76 / 0.78</td><td>0.11 / 0.15 / 0.21</td></tr>
+<tr><td><code>synth-imbalanced</code></td><td>category / priority</td><td>143 / 148</td><td>0.95 / 0.79</td><td>0.71 / 0.74</td><td>0.31 / 0.15</td></tr>
+<tr><td><code>synth-missing-labels</code></td><td>priority / group</td><td>91</td><td>0.80 / 0.64</td><td>0.77 / 0.62</td><td>0.15 / 0.05</td></tr>
+<tr><td><code>noise10</code> and <code>noise20</code></td><td>category</td><td>223</td><td>0.82 and 0.69</td><td>0.82 and 0.69</td><td>0.07</td></tr></table></div>
+<p>15 models are live. 12 are not: random-label data (3, rejected as intended), too little data (3), too many blank labels (1), label noise of 40% (3), and two whose older model was withdrawn: <code>synth-imbalanced</code> group (fails the new "beat always-guessing" accuracy rule) and <code>noise20</code> group (fails the existing rule that a big class needs 20% recall).</p>
+
+<h3>The graph page</h3>
+<p><code>scripts/make_test_set_report.py</code> builds <code>data/test_set_report.html</code>: accuracy and macro F1 against the always-guess score for every model, one model in detail (confusion matrix, F1 per class, confidence), every confusion matrix at once, and a table of all numbers. Rows where the model scores below always-guessing are marked ⚠.</p>
+
+<h3>Problems the testing found, and what happened to them</h3>
+<div class="scroll"><table><tr><th>Found</th><th>Status</th></tr>
+<tr><td>Training text too narrow (5 template sentences per category)</td><td><b>Fixed.</b> Wider, more varied invented data, then retrained.</td></tr>
+<tr><td>Priority probabilities far too low</td><td><b>Fixed</b> by calibrating priority.</td></tr>
+<tr><td>Group model worse than always guessing the biggest class, yet it passed the gate</td><td><b>Fixed.</b> Two new gate rules; the model now fails and is withdrawn.</td></tr>
+<tr><td>Old models staying live after a failed retrain</td><td><b>Fixed.</b> <code>--withdraw-failed</code> removes the pointer and keeps the versions on disk.</td></tr>
+<tr><td>C grid too narrow</td><td><b>Fixed</b> (wider grid). It made no difference to test scores.</td></tr>
+<tr><td>Wrong category on some oddly worded or vague tickets</td><td><b>Open.</b> Needs real tickets, or embeddings. Retraining also made one ticket ("Slow dashboard", group) worse, so re-check tricky tickets after every retrain.</td></tr>
+<tr><td>Escalations group is weak (F1 0.36 to 0.47)</td><td><b>Open</b>, partly noisy by design.</td></tr></table></div>
+
 <h3>What is verified</h3>
-<ul><li>70 unit tests pass.</li><li>9 tenants trained: 27 runs, 17 promoted by the gate.</li><li>The page worked end to end in a browser (desktop layout).</li><li>Random-label and too-small tenants were rejected by the gate, as intended.</li></ul>
+<ul><li>77 unit tests pass (7 new ones cover the gate rules, calibration, and withdrawing a model).</li>
+<li>Live models re-scored on rebuilt test sets match the training numbers.</li>
+<li>The graph page opened in a browser with no console errors.</li>
+<li>The ticket page worked end to end in a browser (desktop layout).</li>
+<li>Random-label and too-small tenants are rejected, as intended.</li></ul>
 <h3>What is not verified</h3>
 <ul>
-<li><b>Real accuracy</b>: no real tenant data was used.</li>
-<li>The page was not checked on a real phone.</li>
-<li>Gate thresholds, hours and other numbers in the spec are placeholders awaiting your approval.</li>
-<li>The "robustness" scores are near-perfect because the variants reuse the same templates.</li>
-<li>Masking has known gaps (listed in section 4).</li>
-<li>Embeddings (torch / sentence-transformers) on Python 3.14 are unverified.</li></ul>
+<li><b>Real accuracy.</b> Every number here comes from invented tickets. The test sets come from the same generator as the training data, so they are optimistic.</li>
+<li>The page and the graph page were not checked on a phone, in light theme, or for hover tooltips.</li>
+<li>All gate numbers (0.50 macro F1, 0.02 accuracy margin, and the older ones) are my placeholders awaiting your approval.</li>
+<li>Calibration was chosen from three tenants. It should be re-checked on real data.</li>
+<li>The neural-network epoch experiment (<code>MLPClassifier</code>) has not been run.</li>
+<li>Embeddings on Python 3.14 are unverified. Masking still has known gaps.</li></ul>
 <h3>Suggested next steps (your decision)</h3>
-<ol><li>Provide real tenant data, or approve downloading a public ticket dataset (I need name, source and size approved first).</li>
-<li>Widen the C grid and add an absolute macro F1 gate rule.</li>
-<li>Run the MLP epoch experiment.</li>
-<li>First Git commit.</li></ol>
+<ol><li>Train and test on <b>real tenant data</b>, or approve a public dataset (I need the name, source and size approved first).</li>
+<li>A script that turns saved corrections into training data, retrains and runs the gate.</li>
+<li>Try embeddings as a challenger.</li>
+<li>Run the epoch experiment, if you want to see epochs and a loss curve for real.</li></ol>
 
 <h2 id="s17" data-part="Reference">17. How to run everything</h2>
 <p>From <code>D:\AI POC\ClassificationOfTicketsPOC</code> in PowerShell:</p>
 <pre><code>$env:PYTHONPATH = "src"
 
-# Run the tests
+# Run the tests (77)
 .venv\Scripts\python.exe -m pytest
 
-# Train all tenants from Excel
-.venv\Scripts\python.exe scripts\train_from_excel.py --input data\synthetic\synthetic_tenants.xlsx ...
+# Train all tenants; --withdraw-failed stops serving a model that no longer passes
+.venv\Scripts\python.exe scripts\train_from_excel.py --input data\synthetic\synthetic_tenants.xlsx --manifest data\synthetic\synthetic_manifest.json --report data\training_report.xlsx --withdraw-failed
 
-# Build the charts report
+# Score the LIVE models on their test sets (add --detail <tenant> for matrices and per-class scores)
+.venv\Scripts\python.exe scripts\evaluate_test_set.py --input data\synthetic\synthetic_tenants.xlsx --detail synth-clean-large
+
+# Build the graph page: data\test_set_report.html
+.venv\Scripts\python.exe scripts\make_test_set_report.py --input data\synthetic\synthetic_tenants.xlsx data\synthetic\synthetic_noise_sweep.xlsx
+
+# Build the training charts: data\training_report.html
 .venv\Scripts\python.exe scripts\make_training_report.py
 
 # Start the app, then open http://127.0.0.1:8000
 .venv\Scripts\python.exe -m uvicorn --factory aitc.api.app:from_env --app-dir src --host 127.0.0.1 --port 8000</code></pre>
-<p class="dim">Script options (<code>--manifest</code>, <code>--report</code>) are shown by <code>--help</code>; I did not copy them all here.</p>
+<p class="dim">Other options (<code>--tenants</code>, <code>--report</code>) are listed by <code>--help</code>.</p>
 
 <h2 id="s18" data-part="Reference">18. Glossary (A to Z)</h2>
 <input type="search" id="gq" placeholder="Search a term..." aria-label="Search glossary">
@@ -656,11 +733,11 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
     ["1. Load","<code>data/loader.py</code> reads one Excel sheet per tenant (everything as text). Only the tenant's own sheet is used."],
     ["2. Clean","<code>data/split.py</code>: blank labels removed, conflicting duplicates dropped, exact duplicates removed, and classes with under 20 examples dropped <i>per target</i>. A report records every drop."],
     ["3. Split","70% train / 15% validation / 15% test, stratified (each class keeps its share) when possible, with seed 42."],
-    ["4. Tune","For each C in [0.1, 1, 10]: fit on train, score macro F1 on validation. Keep the best (ties go to the smaller C)."],
-    ["5. Final fit","Refit with the best C on train + validation together, because more data helps and the settings are now fixed."],
+    ["4. Tune","For each C in [0.1, 1, 10, 100, 1000]: fit on train, score macro F1 on validation. Keep the best (ties go to the smaller C)."],
+    ["5. Final fit","Refit with the best C on train + validation together, because more data helps and the settings are now fixed. For targets in <code>calibrate_targets</code> (priority) the final model is wrapped in a calibrator so its percentages are honest."],
     ["6. Test once","<code>training/evaluate.py</code> scores the untouched test set: accuracy + Wilson range, macro/weighted F1, per-class scores, confusion matrix, baseline, confidence coverage."],
-    ["7. Gate","<code>training/gate.py</code> applies the rules. Pass or fail, with reasons."],
-    ["8. Save","<code>registry/store.py</code> writes a versioned folder. Only on a pass: the model file with SHA-256 and the move of <code>current.json</code>."]
+    ["7. Gate","<code>training/gate.py</code> applies the rules (rows, beats the always-guess macro F1, beats the always-guess accuracy, weighted F1, absolute macro F1 floor, no ignored big class). Pass or fail, with reasons."],
+    ["8. Save","<code>registry/store.py</code> writes a versioned folder. Only on a pass: the model file with SHA-256 and the move of <code>current.json</code>. With <code>--withdraw-failed</code>, a target whose new run failed also stops serving its older model."]
   ];
   var b=document.getElementById("stbtns"),body=document.getElementById("stbody");
   function pick(i){body.innerHTML="<b>"+steps[i][0]+"</b><p>"+steps[i][1]+"</p>";b.querySelectorAll("button").forEach(function(x,j){x.classList.toggle("on",i===j);});}
@@ -753,8 +830,15 @@ def predict(tenant_id: TenantId, body: PredictRequest) -> dict[str, Any]:
 ["uvicorn","Server that runs the FastAPI app."],
 ["Validation set","Data used to choose settings, not for the final score."],
 ["venv","Virtual environment: private package folder for one project."],
-["Wilson interval","Range showing how uncertain an accuracy is given the number of test rows."]
+["Wilson interval","Range showing how uncertain an accuracy is given the number of test rows."],
+["Always-guess accuracy","The accuracy you get by always answering the most common class. A model must beat it."],
+["Calibration","Re-scaling a model's percentages so that 70% really means right about 70 times in 100."],
+["Over-confident","Reports a high percentage but is right less often than that."],
+["Under-confident","Reports a low percentage but is right more often than that. Our priority model was, before calibration."],
+["Stale model","A live model trained on different data than you think, for example after a failed retrain."],
+["Withdraw (a model)","Stop serving a target's model by removing its live pointer. The saved versions stay on disk."]
   ];
+  G.sort(function(a,b){return a[0].localeCompare(b[0]);});
   var tb=document.querySelector("#gl tbody"),q=document.getElementById("gq");
   function render(){
     var s=q.value.trim().toLowerCase();tb.innerHTML="";

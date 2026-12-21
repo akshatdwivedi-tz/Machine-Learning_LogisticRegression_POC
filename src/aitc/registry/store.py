@@ -68,6 +68,19 @@ def current_version(models_dir: Path, tenant_id: str, target: str) -> str | None
     return str(version)
 
 
+def withdraw_current(models_dir: Path, tenant_id: str, target: str) -> bool:
+    """Stop serving this tenant's model for one target. Versions stay on disk, so a person can restore one.
+
+    Returns True if a live model was withdrawn. Used when the live model no longer passes today's rules,
+    so that a model trained on older data or older rules does not keep answering.
+    """
+    pointer = tenant_dir(models_dir, tenant_id) / target / "current.json"
+    if not pointer.is_file():
+        return False
+    pointer.unlink()
+    return True
+
+
 def load_version(models_dir: Path, tenant_id: str, target: str, version: str) -> tuple[Pipeline, dict[str, Any]]:
     """Load one saved model after verifying its SHA-256 against the metadata."""
     if not _VERSION.fullmatch(version):

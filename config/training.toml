@@ -7,7 +7,8 @@ validation_share = 0.15         # validation part; the rest (0.15) is the test s
 min_examples_per_class = 20     # classes with fewer examples are dropped for that target
 conflict_policy = "drop"        # same text with different labels: "drop" removes all copies, "keep_first" keeps the first
 class_weight = "balanced"       # "balanced" or "none"
-c_grid = [0.1, 1.0, 10.0]       # logistic regression strength candidates (smaller C = stronger regularisation)
+c_grid = [0.1, 1.0, 10.0, 100.0, 1000.0]  # logistic regression strength candidates (smaller C = stronger regularisation)
+calibrate_targets = ["priority"]  # targets whose final model gets honest probabilities (see docs/spec.md); [] = none
 ngram_max = 2                   # words and word pairs
 min_df = 2                      # ignore words seen in fewer than 2 tickets
 confidence_thresholds = [0.5, 0.7, 0.9]   # for the coverage / accuracy report
@@ -19,3 +20,5 @@ min_macro_f1_over_baseline = 0.10       # macro F1 must beat "always guess the b
 min_weighted_f1 = 0.60
 min_recall_for_large_classes = 0.20     # any class with more test rows than the next value needs this recall
 large_class_support = 10
+min_macro_f1 = 0.50                     # absolute floor: a model below this is not useful whatever the baseline
+min_accuracy_over_baseline = 0.02       # accuracy must beat "always guess the biggest class" by this much
